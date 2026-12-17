@@ -1,0 +1,584 @@
+@prefix brep: <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix uc2: <http://www.example.org/BrepPMIOnt/uc2#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+uc2:Prefixes sh:declare
+    [ sh:prefix "brep" ; sh:namespace "http://www.example.org/BrepPMIOnt/brep#"^^xsd:anyURI ],
+    [ sh:prefix "ix" ; sh:namespace "urn:brep:uc2:index:"^^xsd:anyURI ],
+    [ sh:prefix "brepf" ; sh:namespace "http://www.example.org/brepf#"^^xsd:anyURI ],
+    [ sh:prefix "uc" ; sh:namespace "http://www.example.org/BrepPMIOnt/uc3#"^^xsd:anyURI ],
+    [ sh:prefix "uc2" ; sh:namespace "http://www.example.org/BrepPMIOnt/uc2#"^^xsd:anyURI ],
+    [ sh:prefix "xsd" ; sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ] .
+
+uc2:TransitionScan a sh:NodeShape ; sh:targetSubjectsOf brep:hasFace ;
+    sh:rule uc2:IndexAdjacency, uc2:IndexBlendCurvature, uc2:IndexPlanarTurns,
+            uc2:IndexCylinderContacts, uc2:IndexRoundWalls, uc2:IndexRoundSeams,
+            uc2:IndexRoundPatchRims, uc2:MeasureRoundPatches, uc2:SelectRoundRuns,
+            uc2:FindSmoothSplineSteps, uc2:FindRoundSteps, uc2:FindChamferEnds,
+            uc2:FindFilletEnds, uc2:IndexBentStripFaces, uc2:IndexSidePatches,
+            uc2:FindDressedSteps, uc2:FindRampSteps, uc2:FindBlendedSteps,
+            uc2:FindBentSteps, uc2:FindOppositeCandidates, uc2:SelectOpposites,
+            uc2:PublishZones, uc2:IndexZoneSides, uc2:IndexFilletContacts,
+            uc2:LinkZoneSides .
+
+uc2:TransitionPublication a sh:NodeShape ; sh:order 1 ; sh:targetSubjectsOf brep:hasSerialization ;
+    sh:rule uc2:PublishTransitions, uc2:PublishRampFaces .
+
+uc2:IndexAdjacency a sh:SPARQLRule ; sh:order 0 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?na ix:face ?a ; ix:graph ?g ; ix:shell $this ; ix:adj ?nb ; ix:boundary ?edge .
+} WHERE {
+  GRAPH ?g {
+    $this brep:hasFace ?a, ?b .
+    ?a (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?edge .
+    ?b (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?edge .
+    FILTER(?a != ?b)
+  }
+  BIND(IRI(CONCAT("urn:brep:uc2:face:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?g)), "|", ENCODE_FOR_URI(STR($this)), "|", ENCODE_FOR_URI(STR(?a)))))) AS ?na)
+  BIND(IRI(CONCAT("urn:brep:uc2:face:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?g)), "|", ENCODE_FOR_URI(STR($this)), "|", ENCODE_FOR_URI(STR(?b)))))) AS ?nb)
+}
+""" .
+
+uc2:IndexBlendCurvature a sh:SPARQLRule ; sh:order 0 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?nf ix:convex ?convex ; ix:concave ?concave . } WHERE {
+  GRAPH ?g {
+    $this brep:hasFace ?face .
+  }
+  BIND(brepf:convex(?face) AS ?convex)
+  BIND(brepf:concave(?face) AS ?concave)
+  BIND(IRI(CONCAT("urn:brep:uc2:face:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?g)), "|", ENCODE_FOR_URI(STR($this)), "|", ENCODE_FOR_URI(STR(?face)))))) AS ?nf)
+}
+""" .
+
+uc2:IndexPlanarTurns a sh:SPARQLRule ; sh:order 0.25 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?ab ix:seam ?line . ?ba ix:seam ?line .
+  ?ab ix:ramp ?a ; ix:wall ?b ; ix:via ?a ; ix:bend ?turn .
+  ?ba ix:ramp ?b ; ix:wall ?a ; ix:via ?b ; ix:bend ?turn .
+} WHERE {
+  ?a ix:adj ?b ; ix:face ?fa ; ix:shell $this ; ix:graph ?g . ?b ix:face ?fb .
+  FILTER(STR(?a) < STR(?b))
+  GRAPH ?g { ?fa a brep:PlanarFace . ?fb a brep:PlanarFace . }
+  BIND(IF(COALESCE(brepf:convex(?fa,?fb),false),ix:convexTurn,
+       IF(COALESCE(brepf:concave(?fa,?fb),false),ix:concaveTurn,?none)) AS ?turn)
+  FILTER(BOUND(?turn))
+  OPTIONAL {
+    ?a ix:boundary ?line . ?b ix:boundary ?line .
+    GRAPH ?g { ?line brep:hasEdgeCurve/brep:hasBasisCurve* [a brep:Line] }
+  }
+  BIND(IRI(CONCAT("urn:brep:uc2:end:",SHA256(CONCAT(STR(?a),"|",STR(?b))))) AS ?ab)
+  BIND(IRI(CONCAT("urn:brep:uc2:end:",SHA256(CONCAT(STR(?b),"|",STR(?a))))) AS ?ba)
+}
+""" .
+
+uc2:FindChamferEnds a sh:SPARQLRule ; sh:order 0.5 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?ra ix:ramp ?r ; ix:wall ?a ; ix:via ?m ; ix:bend ?turn .
+  ?ar ix:ramp ?a ; ix:wall ?r ; ix:via ?m ; ix:bend ?turn .
+} WHERE {
+  ?ma ix:ramp ?m ; ix:bend ?turn ; ix:wall ?a ; ix:seam ?e .
+  ?mr ix:ramp ?m ; ix:bend ?turn ; ix:wall ?r ; ix:seam ?k .
+  ?m ix:shell $this ; ix:graph ?g ; ix:face ?fm .
+  FILTER(?e != ?k)
+  FILTER(STR(?a) < STR(?r)) FILTER NOT EXISTS { ?a ix:adj ?r }
+  ?a ix:face ?fa . ?r ix:face ?fr .
+  BIND(brepf:minAngle(?fa,?fr) AS ?angle)
+  FILTER(?angle > 0 && !brepf:orthogonal(?fa,?fr))
+  FILTER(brepf:minAngle(?fa,?fm) < ?angle && brepf:minAngle(?fm,?fr) < ?angle)
+  FILTER(brepf:parallel(?e,?k))
+  BIND(IRI(CONCAT("urn:brep:uc2:end:",SHA256(CONCAT(STR(?r),"|",STR(?m),"|",STR(?a))))) AS ?ra)
+  BIND(IRI(CONCAT("urn:brep:uc2:end:",SHA256(CONCAT(STR(?a),"|",STR(?m),"|",STR(?r))))) AS ?ar)
+}
+""" .
+
+uc2:IndexCylinderContacts a sh:SPARQLRule ; sh:order 0.4 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?m ix:roundedTo ?a . } WHERE {
+ { SELECT ?m ?a WHERE {
+  ?m ix:adj ?a ; ix:face ?fm ; ix:boundary ?e ; ix:graph ?g ; ix:shell $this .
+  ?a ix:face ?fa ; ix:boundary ?e .
+  GRAPH ?g {
+    ?fm brep:hasSurface ?cyl ; brep:supportLengthUncertaintyMm ?mc ; brep:orientation ?cm .
+    ?cyl a brep:CylindricalSurface ; brep:hasRadius/brep:value ?rad ; brep:hasPlacement ?cp .
+    ?cp brep:hasAxis ?axis ; brep:hasLocation ?centre .
+    ?axis brep:dx ?ax ; brep:dy ?ay ; brep:dz ?az .
+    ?centre brep:hasX/brep:value ?cx ; brep:hasY/brep:value ?cy ; brep:hasZ/brep:value ?cz .
+    ?fa brep:hasSurface ?plane ; brep:supportLengthUncertaintyMm ?mp ; brep:orientation ?pm .
+    ?plane a brep:Plane ; brep:hasPlacement ?pp . ?pp brep:hasAxis ?normal ; brep:hasLocation ?origin .
+    ?normal brep:dx ?nx ; brep:dy ?ny ; brep:dz ?nz .
+    ?origin brep:hasX/brep:value ?ox ; brep:hasY/brep:value ?oy ; brep:hasZ/brep:value ?oz .
+    ?e brep:hasEdgeCurve/brep:hasBasisCurve* [a brep:Line] ; brep:startVertex ?start ; brep:endVertex ?end .
+    FILTER(?start != ?end)
+    ?e (brep:startVertex|brep:endVertex)/brep:hasVertexPoint ?v .
+    ?v brep:hasX/brep:value ?x ; brep:hasY/brep:value ?y ; brep:hasZ/brep:value ?z .
+  }
+  FILTER NOT EXISTS { ?m ix:boundary ?other . ?a ix:boundary ?other . FILTER(?other != ?e) }
+  BIND(IF(?mp < ?mc,?mp,?mc) AS ?eps)
+  FILTER(?eps > 0 && ?rad > ?eps)
+  BIND(?nx*?nx + ?ny*?ny + ?nz*?nz AS ?n2)
+  BIND(?ax*?ax + ?ay*?ay + ?az*?az AS ?a2)
+  BIND(?nx*?ax + ?ny*?ay + ?nz*?az AS ?na)
+  FILTER(?a2 > 0 && ?rad*?rad*?na*?na <= ?eps*?eps*?n2*?a2)
+  BIND(?ny*?az - ?nz*?ay AS ?tx) BIND(?nz*?ax - ?nx*?az AS ?ty) BIND(?nx*?ay - ?ny*?ax AS ?tz)
+  BIND(?tx*?tx + ?ty*?ty + ?tz*?tz AS ?t2)
+  BIND(((?x - ?cx)*?ax + (?y - ?cy)*?ay + (?z - ?cz)*?az)/?a2 AS ?along)
+  BIND((?x - ?cx - ?along*?ax)*?nx + (?y - ?cy - ?along*?ay)*?ny + (?z - ?cz - ?along*?az)*?nz AS ?normalOffset)
+  BIND((?x - ?cx)*?tx + (?y - ?cy)*?ty + (?z - ?cz)*?tz AS ?sideOffset)
+  BIND((?x - ?ox)*?nx + (?y - ?oy)*?ny + (?z - ?oz)*?nz AS ?planeOffset)
+  FILTER(LCASE(STR(?cm)) IN ("true","false") && LCASE(STR(?pm)) IN ("true","false"))
+  FILTER((?normalOffset > 0) = (LCASE(STR(?cm)) = LCASE(STR(?pm))))
+  FILTER(?n2 > 0 && ?t2 > 0 && ?planeOffset*?planeOffset <= ?eps*?eps*?n2)
+  FILTER(?normalOffset*?normalOffset >= (?rad - ?eps)*(?rad - ?eps)*?n2 &&
+         ?normalOffset*?normalOffset <= (?rad + ?eps)*(?rad + ?eps)*?n2 &&
+         ?sideOffset*?sideOffset <= ?eps*?eps*?t2)
+ } GROUP BY ?m ?a HAVING(COUNT(DISTINCT ?v)=2) }
+}
+""" .
+
+uc2:IndexRoundWalls a sh:SPARQLRule ; sh:order 0.45 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?m ix:roundWall ?w ; ix:turn ?turn . } WHERE {
+  { ?m ix:convex true . BIND(ix:convexTurn AS ?turn) }
+  UNION { ?m ix:concave true . BIND(ix:concaveTurn AS ?turn) }
+  ?m ix:shell $this ; ix:graph ?g ; ix:adj ?w ; ix:face ?fm . ?w ix:face ?fw .
+  GRAPH ?g { ?fw a brep:PlanarFace . }
+  FILTER(EXISTS { ?m ix:roundedTo ?w } || brepf:tangent(?fm,?fw))
+}
+""" .
+
+uc2:IndexRoundSeams a sh:SPARQLRule ; sh:order 0.45 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?a ?link ?b . ?b ?link ?a . } WHERE {
+  ?a ix:adj ?b ; ix:shell $this ; ix:graph ?g ; ix:face ?fa ; ix:convex ?ca .
+  ?b ix:face ?fb ; ix:convex ?cb .
+  FILTER(STR(?a)<STR(?b))
+  GRAPH ?g {
+    ?fa brep:hasSurface [a brep:CylindricalSurface ; brep:hasRadius/brep:value ?ra] .
+    ?fb brep:hasSurface [a brep:CylindricalSurface ; brep:hasRadius/brep:value ?rb] .
+  }
+  BIND(IF(?ca=?cb,
+          IF(?ra=?rb && brepf:parallel(?fa,?fb), ix:sameRound, ?none),
+          IF(brepf:tangent(?fa,?fb), ix:reverseBend, ?none)) AS ?link)
+  FILTER(BOUND(?link))
+}
+""" .
+
+uc2:FindFilletEnds a sh:SPARQLRule ; sh:order 0.5 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?ra ix:ramp ?r ; ix:wall ?a ; ix:via ?piece ; ix:bend ?turn .
+  ?ar ix:ramp ?a ; ix:wall ?r ; ix:via ?piece ; ix:bend ?turn .
+} WHERE {
+  ?m ix:roundWall ?a ; ix:shell $this ; ix:turn ?turn .
+  ?m ix:sameRound* ?last . ?last ix:roundWall ?r .
+  FILTER(STR(?a)<STR(?r)) FILTER NOT EXISTS { ?a ix:adj ?r }
+  FILTER NOT EXISTS { ?m ix:sameRound*/ix:roundWall ?extra . FILTER(?extra != ?a && ?extra != ?r) }
+  ?m ix:sameRound* ?piece .
+  BIND(IRI(CONCAT("urn:brep:uc2:end:",SHA256(CONCAT(STR(?r),"|",STR(?m),"|",STR(?a))))) AS ?ra)
+  BIND(IRI(CONCAT("urn:brep:uc2:end:",SHA256(CONCAT(STR(?a),"|",STR(?m),"|",STR(?r))))) AS ?ar)
+}
+""" .
+
+uc2:IndexRoundPatchRims a sh:SPARQLRule ; sh:order 0.55 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?m ix:roundPatchRim ?rim .
+  ?rim ix:sourceOuter ?outer ; ix:patchRadius ?radius ; ix:circularEdge ?circle ; ix:linearEdge ?line .
+} WHERE {
+  { SELECT DISTINCT ?m ?fm ?g WHERE {
+    ?u ix:reverseBend [] ; ix:shell $this ; ix:sameRound* ?m .
+    ?m ix:face ?fm ; ix:graph ?g .
+  } }
+  GRAPH ?g {
+    ?fm brep:hasSurface/brep:hasRadius/brep:value ?radius ; brep:hasOuterBound ?outer .
+    FILTER NOT EXISTS { ?fm (brep:hasBound|brep:hasOuterBound) ?hole . FILTER(?hole != ?outer) }
+    ?outer brep:hasLoop ?loop . ?loop brep:hasOrientedEdge/brep:refersToEdge ?edge .
+  }
+  BIND(IF(EXISTS { GRAPH ?g { ?edge brep:hasEdgeCurve/brep:hasBasisCurve* [a brep:Circle] } },?edge,?none) AS ?circle)
+  BIND(IF(EXISTS { GRAPH ?g { ?edge brep:hasEdgeCurve/brep:hasBasisCurve* [a brep:Line] } },?edge,?none) AS ?line)
+  BIND(IRI(CONCAT("urn:brep:uc2:rim:",SHA256(CONCAT(ENCODE_FOR_URI(STR(?g)),"|",ENCODE_FOR_URI(STR(?fm)),"|",ENCODE_FOR_URI(STR(?outer)),"|",ENCODE_FOR_URI(STR(?loop)))))) AS ?rim)
+}
+""" .
+
+uc2:MeasureRoundPatches a sh:SPARQLRule ; sh:order 0.6 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?m ix:sweep ?sweep . } WHERE {
+  ?m ix:roundPatchRim ?rim ; ix:shell $this ; ix:graph ?g ; ix:face ?fm .
+  ?rim ix:sourceOuter ?outer ; ix:patchRadius ?radius ; ix:circularEdge ?c, ?d ; ix:linearEdge ?l, ?k .
+  FILTER(STR(?c)<STR(?d) && STR(?l)<STR(?k))
+  GRAPH ?g {
+    ?l brep:startVertex ?p ; brep:endVertex ?q .
+    FILTER NOT EXISTS { ?outer brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?extra . FILTER(?extra NOT IN (?c,?d,?l,?k)) }
+  }
+  FILTER(brepf:concentric(?fm,?c) && brepf:concentric(?fm,?d))
+  BIND(brepf:minDistance(?p,?q) AS ?width)
+  BIND(brepf:area(?fm)/(?radius*?width) AS ?sweep)
+  FILTER(?width>0 && ?radius>0 && ?sweep>0)
+}
+""" .
+
+uc2:SelectRoundRuns a sh:SPARQLRule ; sh:order 0.7 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?u ix:shortTurn true . } WHERE {
+  { SELECT ?u WHERE {
+    ?u ix:shell $this ; ix:sameRound* ?piece . FILTER EXISTS { ?u ix:reverseBend [] }
+    ?piece ix:sweep ?sweep .
+  } GROUP BY ?u HAVING(SUM(?sweep) < 1.5707963267948966) }
+  FILTER NOT EXISTS { ?u ix:sameRound* ?unknown . FILTER NOT EXISTS { ?unknown ix:sweep [] } }
+}
+""" .
+
+uc2:FindRoundSteps a sh:SPARQLRule ; sh:order 1 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?step a ix:Step ; ix:wall ?a, ?b ; ix:chain ?left, ?right . }
+WHERE {
+  ?u ix:reverseBend ?v ; ix:shortTurn true ; ix:convex true ; ix:shell $this ; ix:graph ?g .
+  ?v ix:concave true ; ix:shortTurn true .
+  ?u ix:sameRound*/ix:roundWall ?a . ?v ix:sameRound*/ix:roundWall ?b .
+  FILTER(?a != ?b) FILTER NOT EXISTS { ?a ix:adj ?b }
+  FILTER NOT EXISTS { ?u ix:sameRound*/ix:roundWall ?otherA . FILTER(?otherA != ?a) }
+  FILTER NOT EXISTS { ?v ix:sameRound*/ix:roundWall ?otherB . FILTER(?otherB != ?b) }
+  ?a ix:face ?fa . ?b ix:face ?fb .
+  FILTER(brepf:parallel(?fa,?fb) && !brepf:coplanar(?fa,?fb) && !brepf:projOverlap(?fa,?fb))
+  ?u ix:sameRound* ?left . ?v ix:sameRound* ?right .
+  BIND(IRI(CONCAT("urn:brep:uc2:round-step:",SHA256(CONCAT(STR(?a),"|",STR(?u),"|",STR(?v),"|",STR(?b))))) AS ?step)
+}
+""" .
+
+uc2:FindDressedSteps a sh:SPARQLRule ; sh:order 1 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?step a ix:Step ; ix:wall ?a, ?b ; ix:chain ?left, ?r, ?right . }
+WHERE {
+  ?p ix:ramp ?r ; ix:bend ix:convexTurn ; ix:wall ?a ; ix:via ?left .
+  ?q ix:ramp ?r ; ix:bend ix:concaveTurn ; ix:wall ?b ; ix:via ?right .
+  ?r ix:shell $this ; ix:graph ?g ; ix:face ?fr . ?a ix:face ?fa . ?b ix:face ?fb .
+  FILTER(?a != ?b && ?left != ?right && ?left != ?b && ?right != ?a)
+  FILTER NOT EXISTS { ?a ix:adj ?b }
+  FILTER(brepf:parallel(?fa,?fb) && !brepf:coplanar(?fa,?fb))
+  FILTER(!brepf:orthogonal(?fa,?fr) && !brepf:parallel(?fa,?fr))
+  BIND(IRI(CONCAT("urn:brep:uc2:step:", SHA256(CONCAT(STR(?p),"|",STR(?q))))) AS ?step)
+}
+""" .
+
+# A cubic profile must meet both walls tangentially and advance without reversing.
+uc2:FindSmoothSplineSteps a sh:SPARQLRule ; sh:order 1 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?step a ix:Step ; ix:wall ?a, ?b ; ix:chain ?m . }
+WHERE {
+ ?m ix:adj ?a, ?b ; ix:face ?fm ; ix:graph ?g ; ix:shell $this .
+ ?a ix:face ?fa ; ix:boundary ?ea . ?b ix:face ?fb ; ix:boundary ?eb .
+ ?m ix:boundary ?ea, ?eb .
+ FILTER(?a != ?b && ?ea != ?eb)
+ FILTER NOT EXISTS { ?a ix:adj ?b }
+ GRAPH ?g {
+  ?fm brep:hasSurface [a brep:SurfaceOfLinearExtrusion ; brep:sweptCurve ?curve ; brep:extrusionVector ?vector] .
+  ?vector brep:magnitude ?magnitude ; brep:hasDirection [brep:dx ?dx ; brep:dy ?dy ; brep:dz ?dz] .
+  ?curve a brep:BSplineCurve ; brep:degree ?degree ; brep:isRational false ;
+         brep:controlPoints ?poles ; brep:knotMultiplicities ?mults ; brep:knotValues ?knots .
+  FILTER(?degree=3)
+  FILTER(REPLACE(STR(?mults)," ","")="[4,4]")
+  FILTER(REGEX(STR(?knots),"^\\\\[[^,]+,[^,]+\\\\]$"))
+  ?fa brep:hasSurface [a brep:Plane ; brep:hasPlacement [brep:hasAxis [brep:dx ?nx ; brep:dy ?ny ; brep:dz ?nz] ; brep:hasLocation ?oa]] .
+  ?fb brep:hasSurface [a brep:Plane ; brep:hasPlacement/brep:hasLocation ?ob] .
+  ?oa brep:hasX/brep:value ?ox ; brep:hasY/brep:value ?oy ; brep:hasZ/brep:value ?oz .
+  ?ob brep:hasX/brep:value ?bx ; brep:hasY/brep:value ?by ; brep:hasZ/brep:value ?bz .
+  ?ea brep:hasEdgeCurve/brep:hasBasisCurve* [a brep:Line] ; brep:startVertex ?sa ; brep:endVertex ?ta .
+  ?eb brep:hasEdgeCurve/brep:hasBasisCurve* [a brep:Line] ; brep:startVertex ?sb ; brep:endVertex ?tb .
+  FILTER(?sa != ?ta && ?sb != ?tb)
+  ?sa brep:hasVertexPoint [brep:hasX/brep:value ?sax ; brep:hasY/brep:value ?say ; brep:hasZ/brep:value ?saz] .
+  ?ta brep:hasVertexPoint [brep:hasX/brep:value ?tax ; brep:hasY/brep:value ?tay ; brep:hasZ/brep:value ?taz] .
+  ?sb brep:hasVertexPoint [brep:hasX/brep:value ?sbx ; brep:hasY/brep:value ?sby ; brep:hasZ/brep:value ?sbz] .
+  ?tb brep:hasVertexPoint [brep:hasX/brep:value ?tbx ; brep:hasY/brep:value ?tby ; brep:hasZ/brep:value ?tbz] .
+ }
+ FILTER(REGEX(STR(?poles),"^\\\\[[^,]+,[^,]+,[^,]+,[^,]+\\\\]$"))
+ BIND(REPLACE(STR(?poles),"[\\\\[\\\\] ]","") AS ?list)
+ BIND(STRAFTER(?list,",") AS ?rest1)
+ BIND(STRAFTER(?rest1,",") AS ?rest2)
+ BIND(REPLACE(STR(?curve),"[^/#:]+$","") AS ?ns)
+ BIND(IRI(CONCAT(?ns,STRBEFORE(?list,","))) AS ?p0)
+ BIND(IRI(CONCAT(?ns,STRBEFORE(?rest1,","))) AS ?p1)
+ BIND(IRI(CONCAT(?ns,STRBEFORE(?rest2,","))) AS ?p2)
+ BIND(IRI(CONCAT(?ns,STRAFTER(?rest2,","))) AS ?p3)
+ GRAPH ?g {
+  ?curve brep:hasPole ?p0, ?p1, ?p2, ?p3 .
+  ?p0 brep:hasX/brep:value ?x0 ; brep:hasY/brep:value ?y0 ; brep:hasZ/brep:value ?z0 .
+  ?p1 brep:hasX/brep:value ?x1 ; brep:hasY/brep:value ?y1 ; brep:hasZ/brep:value ?z1 .
+  ?p2 brep:hasX/brep:value ?x2 ; brep:hasY/brep:value ?y2 ; brep:hasZ/brep:value ?z2 .
+  ?p3 brep:hasX/brep:value ?x3 ; brep:hasY/brep:value ?y3 ; brep:hasZ/brep:value ?z3 .
+ }
+ BIND(?dx*?dx+?dy*?dy+?dz*?dz AS ?d2)
+ FILTER(xsd:double(?magnitude)>0 && ?d2>0 && ?nx*?dx+?ny*?dy+?nz*?dz=0)
+ FILTER((?x1-?x0)*?dx+(?y1-?y0)*?dy+(?z1-?z0)*?dz=0)
+ FILTER((?x2-?x0)*?dx+(?y2-?y0)*?dy+(?z2-?z0)*?dz=0)
+ FILTER((?x3-?x0)*?dx+(?y3-?y0)*?dy+(?z3-?z0)*?dz=0)
+ FILTER((?x0-?ox)*?nx+(?y0-?oy)*?ny+(?z0-?oz)*?nz=0)
+ FILTER((?x1-?ox)*?nx+(?y1-?oy)*?ny+(?z1-?oz)*?nz=0)
+ FILTER((?x2-?bx)*?nx+(?y2-?by)*?ny+(?z2-?bz)*?nz=0)
+ FILTER((?x3-?bx)*?nx+(?y3-?by)*?ny+(?z3-?bz)*?nz=0)
+ BIND(?ny*?dz-?nz*?dy AS ?tx)
+ BIND(?nz*?dx-?nx*?dz AS ?ty)
+ BIND(?nx*?dy-?ny*?dx AS ?tz)
+ BIND((?x3-?x0)*?tx+(?y3-?y0)*?ty+(?z3-?z0)*?tz AS ?run)
+ FILTER(((?x1-?x0)*?tx+(?y1-?y0)*?ty+(?z1-?z0)*?tz)*?run>0)
+ FILTER(((?x2-?x1)*?tx+(?y2-?y1)*?ty+(?z2-?z1)*?tz)*?run>0)
+ FILTER(((?x3-?x2)*?tx+(?y3-?y2)*?ty+(?z3-?z2)*?tz)*?run>0)
+ FILTER((?sax-?x0)*?dy=(?say-?y0)*?dx && (?sax-?x0)*?dz=(?saz-?z0)*?dx && (?say-?y0)*?dz=(?saz-?z0)*?dy)
+ FILTER((?tax-?x0)*?dy=(?tay-?y0)*?dx && (?tax-?x0)*?dz=(?taz-?z0)*?dx && (?tay-?y0)*?dz=(?taz-?z0)*?dy)
+ FILTER((?sbx-?x3)*?dy=(?sby-?y3)*?dx && (?sbx-?x3)*?dz=(?sbz-?z3)*?dx && (?sby-?y3)*?dz=(?sbz-?z3)*?dy)
+ FILTER((?tbx-?x3)*?dy=(?tby-?y3)*?dx && (?tbx-?x3)*?dz=(?tbz-?z3)*?dx && (?tby-?y3)*?dz=(?tbz-?z3)*?dy)
+ FILTER(brepf:parallel(?fa,?fb) && !brepf:coplanar(?fa,?fb))
+ BIND(IRI(CONCAT("urn:brep:uc2:smooth-step:",SHA256(CONCAT(STR(?a),"|",STR(?m),"|",STR(?b))))) AS ?step)
+}
+""" .
+
+uc2:FindRampSteps a sh:SPARQLRule ; sh:order 1 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?step a ix:Step ; ix:wall ?na, ?nb ; ix:chain ?nr .
+} WHERE {
+  ?nr ix:adj ?na, ?nb ; ix:face ?r ; ix:graph ?g ; ix:shell $this .
+  FILTER(STR(?na) < STR(?nb))
+  FILTER NOT EXISTS { ?na ix:adj ?nb }
+  ?na ix:face ?a . ?nb ix:face ?b .
+  BIND(brepf:orthogonal(?a, ?r) AS ?orthogonalA)
+  BIND(brepf:orthogonal(?r, ?b) AS ?orthogonalB)
+  BIND(EXISTS { GRAPH ?g {
+    ?a a brep:PlanarFace . ?b a brep:PlanarFace .
+    ?r brep:hasSurface ?cone . ?cone a brep:ConicalSurface ; brep:hasSemiAngle/brep:value ?semiAngle .
+    FILTER(ABS(?semiAngle) > 0 && ABS(?semiAngle) < 1.5707963267948966)
+  } } AS ?regularCone)
+  FILTER((!?orthogonalA && !?orthogonalB) || (?orthogonalA && ?orthogonalB && ?regularCone))
+  BIND(brepf:convex(?a, ?r) AS ?convexA) BIND(brepf:concave(?r, ?b) AS ?concaveB)
+  BIND(brepf:concave(?a, ?r) AS ?concaveA) BIND(brepf:convex(?r, ?b) AS ?convexB)
+  FILTER((?convexA && ?concaveB) || (?concaveA && ?convexB))
+  BIND(brepf:parallel(?a, ?b) AS ?parallel)
+  FILTER(?parallel)
+  BIND(IRI(CONCAT("urn:brep:uc2:step:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?na)), "|", ENCODE_FOR_URI(STR(?nb)), "|", ENCODE_FOR_URI(STR(?nr)))))) AS ?step)
+}
+""" .
+
+uc2:FindBlendedSteps a sh:SPARQLRule ; sh:order 1 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?step a ix:Step ; ix:wall ?na, ?nb ; ix:chain ?n1, ?nr, ?n2 .
+} WHERE {
+  { ?n1 ix:convex true . ?n2 ix:concave true . }
+  UNION
+  { ?n1 ix:concave true . ?n2 ix:convex true . }
+  ?n1 ix:adj ?na, ?nr ; ix:face ?blend1 ; ix:graph ?g ; ix:shell $this .
+  ?n2 ix:adj ?nr, ?nb ; ix:face ?blend2 ; ix:graph ?g ; ix:shell $this .
+  ?nr ix:face ?r . ?na ix:face ?a . ?nb ix:face ?b .
+  FILTER(STR(?na) < STR(?nb))
+  FILTER(?na NOT IN (?n1, ?nr, ?n2, ?nb) && ?nb NOT IN (?n1, ?nr, ?n2) && ?n1 NOT IN (?nr, ?n2) && ?nr != ?n2)
+  FILTER NOT EXISTS { ?na ix:adj ?nb }
+  BIND(brepf:tangent(?a, ?blend1) && brepf:tangent(?blend1, ?r) &&
+       brepf:tangent(?r, ?blend2) && brepf:tangent(?blend2, ?b) AS ?smooth)
+  FILTER(?smooth)
+  FILTER(!EXISTS { GRAPH ?g { ?a a brep:PlanarFace . ?b a brep:PlanarFace . ?r a brep:PlanarFace } }
+         || (!brepf:orthogonal(?a,?r) && !brepf:coplanar(?a,?b) && !brepf:parallel(?a,?r)))
+  BIND(brepf:parallel(?a, ?b) AS ?parallel)
+  FILTER(?parallel)
+  BIND(IRI(CONCAT("urn:brep:uc2:step:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?na)), "|", ENCODE_FOR_URI(STR(?nb)), "|", ENCODE_FOR_URI(STR(?n1)), "|", ENCODE_FOR_URI(STR(?nr)), "|", ENCODE_FOR_URI(STR(?n2)))))) AS ?step)
+}
+""" .
+
+uc2:IndexBentStripFaces a sh:SPARQLRule ; sh:order 0.5 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?node ix:bentWallType ?wall ; ix:bentRampType ?ramp . }
+WHERE {
+  ?node ix:graph ?g ; ix:shell $this ; ix:face ?face .
+  { GRAPH ?g { ?face a brep:CylindricalFace } BIND(brep:CylindricalFace AS ?wall) }
+  UNION { GRAPH ?g { ?face a brep:ConicalFace } BIND(brep:CylindricalFace AS ?ramp) }
+  UNION {
+    GRAPH ?g { ?face a brep:BSplineFace ; brep:hasSurface ?s .
+               ?s brep:uDegree ?u ; brep:vDegree ?v ; brep:nRows ?rows ; brep:nCols ?cols . }
+    FILTER((?u>1 && ?v=1 && ?cols=2) || (?v>1 && ?u=1 && ?rows=2))
+    BIND(brep:BSplineFace AS ?wall) BIND(brep:BSplineFace AS ?ramp)
+  }
+}
+""" .
+
+uc2:FindBentSteps a sh:SPARQLRule ; sh:order 1 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?step a ix:Step ; ix:wall ?a, ?b ; ix:chain ?r .
+  ?a ix:verifiedStripBack ?o . ?b ix:verifiedStripBack ?o .
+}
+WHERE {
+  { SELECT DISTINCT $this ?g ?a ?b ?r ?o ?fa ?fb ?back ?eps ?type ?tolA ?tolB WHERE {
+    { SELECT DISTINCT $this ?g ?o ?type ?r ?a ?b ?fa ?fb ?back WHERE {
+      { SELECT DISTINCT $this ?g ?o ?type ?r ?side ?other WHERE {
+        ?o ix:bentWallType ?type ; ix:shell $this ; ix:graph ?g ; ix:adj ?side, ?other .
+        ?r ix:bentRampType ?type .
+        ?side ix:adj ?r . ?other ix:adj ?r .
+        FILTER(?side!=?other && ?o!=?r)
+        FILTER NOT EXISTS { ?r ix:adj ?o }
+      } }
+      ?o ix:face ?back .
+      ?side ix:adj ?a, ?b . ?other ix:adj ?a, ?b .
+      ?r ix:bentRampType ?type ; ix:adj ?a, ?b ; ix:boundary ?ea, ?eb .
+      ?a ix:bentWallType ?type ; ix:face ?fa ; ix:boundary ?ea .
+      ?b ix:bentWallType ?type ; ix:face ?fb ; ix:boundary ?eb .
+      FILTER(STR(?a)<STR(?b) && ?ea!=?eb && ?o NOT IN (?r,?a,?b))
+      FILTER NOT EXISTS { ?r ix:adj ?o }
+      FILTER NOT EXISTS { ?a ix:adj ?b }
+      FILTER NOT EXISTS { ?o ix:adj ?either . FILTER(?either IN (?a,?b)) }
+    } }
+    GRAPH ?g {
+      ?back brep:supportLengthUncertaintyMm ?errBack ; brep:orientation ?senseBack .
+    }
+    GRAPH ?g {
+      ?fa brep:supportLengthUncertaintyMm ?errA ; brep:orientation ?senseA .
+      ?fb brep:supportLengthUncertaintyMm ?errB ; brep:orientation ?senseB .
+    }
+    FILTER(?type != brep:CylindricalFace ||
+      ((LCASE(STR(?senseA)) IN ("true","1")) != (LCASE(STR(?senseBack)) IN ("true","1")) &&
+       (LCASE(STR(?senseB)) IN ("true","1")) != (LCASE(STR(?senseBack)) IN ("true","1"))))
+    FILTER(?errA>0 && ?errB>0 && ?errBack>0)
+    BIND(?errA + ?errBack AS ?tolA) BIND(?errB + ?errBack AS ?tolB)
+    BIND(?tolA + ?tolB AS ?eps)
+  } }
+  FILTER(IF(?type=brep:CylindricalFace,
+            brepf:parallel(?fa,?back) && brepf:parallel(?fb,?back),
+            brepf:hasEqualGap(?fa,?back,?tolA) && brepf:hasEqualGap(?fb,?back,?tolB)))
+  BIND(brepf:minDistance(?fa,?back) AS ?t1)
+  BIND(brepf:minDistance(?fb,?back) AS ?t2)
+  BIND(ABS(?t1-?t2) AS ?change)
+  FILTER(?t1>0 && ?t2>0 && ?change>?eps)
+  BIND(IRI(CONCAT("urn:brep:uc2:step:", SHA256(CONCAT(STR(?a),"|",STR(?b),"|",STR(?r))))) AS ?step)
+}
+""" .
+
+uc2:IndexSidePatches a sh:SPARQLRule ; sh:order 0.5 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?a ix:sameSide ?b . ?b ix:sameSide ?a . } WHERE {
+  ?a ix:adj ?b ; ix:face ?fa ; ix:graph ?g ; ix:shell $this . ?b ix:face ?fb .
+  FILTER(STR(?a)<STR(?b))
+  GRAPH ?g { ?fa a brep:PlanarFace . ?fb a brep:PlanarFace . }
+  FILTER(brepf:coplanar(?fa,?fb))
+}
+""" .
+
+# A ramp and its faces cannot serve as the opposite side of the same wall.
+uc2:FindOppositeCandidates a sh:SPARQLRule ; sh:order 2 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?candidate a ix:Opposite ; ix:of ?nw ; ix:opposite ?no ; ix:gap ?gap ; ix:shell $this .
+} WHERE {
+  { SELECT DISTINCT ?nw ?no ?w ?o ?g WHERE {
+    ?nw ix:graph ?g ; ix:shell $this .
+    ?nw ix:adj ?ns ; ix:face ?w . ?ns ix:sameSide* ?ns2 . ?ns2 ix:adj ?no . ?no ix:face ?o .
+    FILTER(?no != ?nw)
+    FILTER NOT EXISTS { ?nw ix:adj ?no }
+    FILTER NOT EXISTS { ?own a ix:Step ; ix:wall ?nw ; ix:wall|ix:chain ?no . }
+    FILTER NOT EXISTS { ?own a ix:Step ; ix:wall ?nw ; ix:chain ?ns . }
+    FILTER NOT EXISTS { ?own a ix:Step ; ix:wall ?nw ; ix:chain ?ns2 . }
+  } }
+  FILTER(!EXISTS { GRAPH ?g { ?w a brep:CylindricalFace . ?o a brep:CylindricalFace } } ||
+    EXISTS { GRAPH ?g { ?w brep:orientation ?sw . ?o brep:orientation ?so . }
+      FILTER((LCASE(STR(?sw)) IN ("true","1")) != (LCASE(STR(?so)) IN ("true","1"))) })
+  OPTIONAL { GRAPH ?g { ?w brep:supportLengthUncertaintyMm ?ew . ?o brep:supportLengthUncertaintyMm ?eo . } }
+  FILTER(IF(EXISTS { ?nw ix:verifiedStripBack ?no }, true,
+       IF(EXISTS { ?nw ix:bentWallType brep:BSplineFace . ?no ix:bentWallType brep:BSplineFace },
+          brepf:hasEqualGap(?w,?o,?ew+?eo), brepf:parallel(?w, ?o))))
+  BIND(brepf:minDistance(?w, ?o) AS ?gap)
+  FILTER(?gap > 0)
+  BIND(IF(EXISTS { GRAPH ?g { ?w a brep:PlanarFace . ?o a brep:PlanarFace } }, brepf:projOverlap(?w, ?o), true) AS ?overlap)
+  FILTER(?overlap)
+  BIND(brepf:connected(?w, ?o) AS ?material)
+  FILTER(?material)
+  BIND(IRI(CONCAT("urn:brep:uc2:opposite:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?nw)), "|", ENCODE_FOR_URI(STR(?no)))))) AS ?candidate)
+}
+""" .
+
+uc2:SelectOpposites a sh:SPARQLRule ; sh:order 3 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?nw ix:across ?no ; ix:wallGap ?gap . } WHERE {
+  ?c a ix:Opposite ; ix:of ?nw ; ix:opposite ?no ; ix:gap ?gap ; ix:shell $this .
+  FILTER NOT EXISTS { ?other a ix:Opposite ; ix:of ?nw ; ix:opposite ?alternative ; ix:gap ?smaller ; ix:shell $this . FILTER(?alternative != ?no && ?smaller <= ?gap) }
+}
+""" .
+
+uc2:PublishZones a sh:SPARQLRule ; sh:order 4 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?zone a uc2:Zone ; uc:inGraph ?g ; uc:inShell $this ; uc2:zoneFace ?a, ?o ; ix:member ?nw, ?no ; ix:wallGap ?gap ; ix:orderKey ?orderKey . }
+WHERE {
+  ?nw ix:across ?no ; ix:wallGap ?gap ; ix:face ?a ; ix:graph ?g ; ix:shell $this .
+  ?no ix:face ?o .
+  OPTIONAL { GRAPH ?g { ?a brep:serializationID ?aId } }
+  OPTIONAL { GRAPH ?g { ?o brep:serializationID ?oId } }
+  BIND(ENCODE_FOR_URI(COALESCE(STR(?aId),STR(?a))) AS ?aKey)
+  BIND(ENCODE_FOR_URI(COALESCE(STR(?oId),STR(?o))) AS ?oKey)
+  BIND(IF(?aKey < ?oKey,CONCAT(?aKey,"/",?oKey),CONCAT(?oKey,"/",?aKey)) AS ?orderKey)
+  BIND(IF(STR(?a) < STR(?o), CONCAT(STR(?a), "|", STR(?o)), CONCAT(STR(?o), "|", STR(?a))) AS ?key)
+  BIND(IRI(CONCAT("urn:brep:uc2:zone:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?g)), "|", ENCODE_FOR_URI(STR($this)), "|", ?key)))) AS ?zone)
+}
+""" .
+
+uc2:IndexZoneSides a sh:SPARQLRule ; sh:order 5 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?side ix:zone ?zone ; ix:start ?a ; ix:back ?back . } WHERE {
+  ?zone uc:inShell $this ; ix:member ?a, ?back . FILTER(?a != ?back)
+  BIND(IRI(CONCAT(STR(?zone),":",STRAFTER(STR(?a),"urn:brep:uc2:face:"))) AS ?side)
+}
+""" .
+
+uc2:IndexFilletContacts a sh:SPARQLRule ; sh:order 5.5 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?m ix:filletContact ?a . } WHERE {
+  ?m ix:adj ?a ; ix:shell $this ; ix:face ?fm ; ix:graph ?g . ?a ix:face ?fa .
+  FILTER(EXISTS { ?m ix:convex true } || EXISTS { ?m ix:concave true })
+  FILTER NOT EXISTS { GRAPH ?g { ?fm a brep:PlanarFace } }
+  FILTER(EXISTS { ?m ix:roundedTo ?a } || brepf:tangent(?fm,?fa))
+}
+""" .
+
+uc2:LinkZoneSides a sh:SPARQLRule ; sh:order 6 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?s ix:links ?t .
+  ?link ix:from ?s ; ix:to ?t ; ix:via ?middle, ?left, ?right .
+} WHERE {
+  ?s ix:start ?a ; ix:back ?x ; ix:zone ?z . ?z uc:inShell $this .
+  {
+    ?t ix:start ?a . BIND(?a AS ?b)
+  } UNION {
+    ?a ix:adj ?middle . ?middle ix:adj ?b . ?t ix:start ?b .
+    FILTER(?a != ?b)
+  } UNION {
+    ?left ix:filletContact ?a, ?middle . ?right ix:filletContact ?middle, ?b .
+    ?t ix:start ?b .
+    FILTER(?left != ?right && ?a != ?b && ?middle NOT IN (?a,?b) && ?left != ?b && ?right != ?a)
+    FILTER((EXISTS { ?left ix:convex true } && EXISTS { ?right ix:concave true }) ||
+           (EXISTS { ?left ix:concave true } && EXISTS { ?right ix:convex true }))
+  }
+  ?t ix:zone ?w ; ix:back ?y . ?w uc:inShell $this .
+  FILTER(STR(?z)<STR(?w) && ?a != ?y && ?b != ?x)
+  FILTER(!BOUND(?middle) || (?middle NOT IN (?x,?y) &&
+    NOT EXISTS { ?middle ix:adj ?a, ?x } && NOT EXISTS { ?middle ix:adj ?b, ?y }))
+  FILTER(!BOUND(?left) || (?left NOT IN (?x,?y) && ?right NOT IN (?x,?y) &&
+    NOT EXISTS { ?left ix:adj ?a, ?x } && NOT EXISTS { ?left ix:adj ?b, ?y } &&
+    NOT EXISTS { ?right ix:adj ?a, ?x } && NOT EXISTS { ?right ix:adj ?b, ?y }))
+  BIND(IRI(CONCAT("urn:brep:uc2:link:",SHA256(CONCAT(STR(?s),"|",STR(?t))))) AS ?link)
+}
+""" .
+
+uc2:PublishTransitions a sh:SPARQLRule ; sh:order 7 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?transition a uc2:ThicknessTransition, ?kind ; uc:inGraph $this ; uc:inShell ?shell ; uc2:hasZone ?z, ?w .
+} WHERE {
+  FILTER NOT EXISTS { ?previous a uc2:ThicknessTransition ; uc:inGraph $this }
+  { SELECT DISTINCT $this ?shell ?transition ?z ?w ?kind WHERE {
+    { SELECT $this ?shell ?z ?w ?s ?t ?a ?x ?b ?y ?gapA ?gapB WHERE {
+        ?z uc:inShell ?shell ; uc:inGraph $this ; ix:wallGap ?gapA ; ix:orderKey ?zk .
+        ?s ix:zone ?z ; ix:start ?a ; ix:back ?x ; ix:links ?t .
+        ?t ix:zone ?w ; ix:start ?b ; ix:back ?y .
+        ?w ix:wallGap ?gapB ; ix:orderKey ?wk .
+        FILTER(STR(?z)<STR(?w) && STR(?a)<STR(?x))
+      } ORDER BY (IF(?zk < ?wk,?zk,?wk)) (IF(?zk < ?wk,?wk,?zk)) ?z ?w ?s ?t }
+    FILTER EXISTS {
+      ?u ix:zone ?z ; ix:start ?x ; ix:links ?v .
+      ?v ix:zone ?w ; ix:start ?y .
+      FILTER NOT EXISTS { ?s ix:links ?v . ?u ix:links ?t . }
+      ?a ix:face ?fa . ?b ix:face ?fb . ?x ix:face ?fx . ?y ix:face ?fy .
+      OPTIONAL { GRAPH $this { ?fa brep:supportLengthUncertaintyMm ?ea } }
+      OPTIONAL { GRAPH $this { ?fb brep:supportLengthUncertaintyMm ?eb } }
+      OPTIONAL { GRAPH $this { ?fx brep:supportLengthUncertaintyMm ?ex } }
+      OPTIONAL { GRAPH $this { ?fy brep:supportLengthUncertaintyMm ?ey } }
+      BIND(ABS(?gapA - ?gapB) AS ?change)
+      FILTER(?change > 1e-7 && ?change > COALESCE(?ea,0)+COALESCE(?eb,0)+COALESCE(?ex,0)+COALESCE(?ey,0))
+    }
+    BIND(IF(?a=?b || ?x=?y,uc2:OneSidedTransition,uc2:TwoSidedTransition) AS ?kind)
+    BIND(IRI(CONCAT("urn:brep:uc2:transition:",SHA256(CONCAT(STR(?z),"|",STR(?w))))) AS ?transition)
+  } LIMIT 20 }
+}
+""" .
+
+uc2:PublishRampFaces a sh:SPARQLRule ; sh:order 8 ; sh:prefixes uc2:Prefixes ; sh:construct """
+CONSTRUCT { ?transition uc2:transitionFace ?face . } WHERE {
+  ?transition uc:inGraph $this ; uc2:hasZone ?z, ?w . FILTER(STR(?z)<STR(?w))
+  ?link ix:from ?s ; ix:to ?t ; ix:via/ix:face ?face .
+  ?s ix:zone ?z ; ix:back ?x . ?t ix:zone ?w ; ix:back ?y .
+  ?u ix:zone ?z ; ix:start ?x ; ix:links ?v . ?v ix:zone ?w ; ix:start ?y .
+}
+""" .

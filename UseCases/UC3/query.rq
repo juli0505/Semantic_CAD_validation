@@ -1,0 +1,21 @@
+PREFIX brep: <http://www.example.org/BrepPMIOnt/brep#>
+PREFIX uc: <http://www.example.org/BrepPMIOnt/uc3#>
+PREFIX brepf: <http://www.example.org/brepf#>
+PREFIX pmif: <http://www.example.org/pmif#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT DISTINCT $this ?value WHERE {
+  $this a uc:Tube ; uc:inGraph ?g ; uc:inShell ?shell ;
+        uc:topFace ?top ; uc:parentFace ?base ; uc:outerDiameterMm ?d .
+  FILTER EXISTS { $this uc:lowerRim [] }
+  FILTER(?top != ?base && isNumeric(?d) && ?d > 0)
+  FILTER NOT EXISTS { $this uc:topFace ?t . FILTER(?t != ?top) }
+  FILTER NOT EXISTS { $this uc:parentFace ?p . FILTER(?p != ?base) }
+  FILTER NOT EXISTS { $this uc:inShell ?s . FILTER(?s != ?shell) }
+  FILTER NOT EXISTS { $this uc:inGraph ?m . FILTER(?m != ?g) }
+  FILTER NOT EXISTS { $this uc:outerDiameterMm ?r . FILTER(!COALESCE(?r = ?d, false)) }
+  GRAPH ?g { ?shell brep:hasFace ?top, ?base }
+  BIND(xsd:decimal(pmif:upper(brepf:ta-minDistance(?top, ?base))) AS ?upper)
+  FILTER(?upper >= 0)
+  BIND(3 * xsd:decimal(?d) - ?upper AS ?value)
+  FILTER(?value <= 0)
+}

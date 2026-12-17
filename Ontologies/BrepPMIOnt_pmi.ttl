@@ -1,0 +1,896 @@
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix brep:  <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix pmi:   <http://www.example.org/BrepPMIOnt/pmi#> .
+
+# =============================================================================
+# BrepPMIOnt — Lightweight Semantic PMI Ontology (v6.0)
+# =============================================================================
+# Scope
+# -----
+# Machine-readable PMI required for topology-oriented CAD validation:
+# dimensions, size tolerances, geometric tolerances, datum references, datum
+# targets, tolerance zones, surface texture, values, units, and direct links to
+# topological entities.
+#
+# Deliberately excluded
+# ---------------------
+# - graphical annotation presentation
+# - weld, hole, thread, note, material, process, and surface-treatment specs
+# - direct PMI references to surfaces, curves, points, directions, placements,
+#   axes, centre planes, or other geometric entities
+#
+# Included in v6.1
+# ----------------
+# - basic-dimension flag (isBasic) on pmi:Dimension
+# - tolerance-zone form and projected tolerance zone
+# - composite tolerance (upper/lower segment)
+# - material-condition (MMC/LMC/RFS) and material-boundary (MMB/LMB/RMB) modifiers
+# - tangent-plane and free-state modifier flags
+# - pattern and multi-element feature groups (COMPOSITE_GROUP_SHAPE_ASPECT)
+#
+# A PMI element uses pmi:hasTarget directly. The target may be a single
+# topological entity, a TopologicalEntityGroup, or a Feature. Groups and
+# features are topology-only aggregations defined in BrepPMIOnt/brep.
+# =============================================================================
+
+<http://www.example.org/BrepPMIOnt/pmi>
+    a owl:Ontology ;
+    rdfs:label "BrepPMIOnt — Lightweight Semantic PMI Ontology"@en ;
+    rdfs:comment "Serialization-independent semantic PMI vocabulary for topology-oriented CAD validation. PMI elements target topological entities directly; qualifiers, non-topological geometric targets, and manufacturing specifications outside the validation scope are excluded."@en ;
+    rdfs:comment "Example: a pmi:RadialDimension can point directly to a pmi:CylindricalFace with pmi:hasTarget and store its nominal value as a pmi:LengthMeasureValue."@en ;
+    owl:imports <http://www.example.org/BrepPMIOnt/brep> ;
+    owl:versionInfo "6.2-pmi-source-contract" .
+
+
+# =============================================================================
+# 1  Core PMI categories
+# =============================================================================
+
+pmi:PMIEntity
+    a owl:Class ;
+    rdfs:label "PMI entity"@en ;
+    rdfs:comment "Root for entities used by the semantic PMI model."@en .
+
+pmi:PMIElement
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIEntity ;
+    rdfs:label "PMI element"@en ;
+    rdfs:comment "A semantic PMI element that may be attached directly to one or more topological targets."@en .
+
+
+# =============================================================================
+# 2  PMI-to-topology link
+# =============================================================================
+
+pmi:hasTarget
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:PMIElement ;
+    rdfs:range brep:TopologicalEntity ;
+    rdfs:label "has target"@en ;
+    rdfs:comment "Directly associates a PMI element with a topological entity, topological group, or feature. The property is intentionally not functional, so one PMI element may have multiple targets."@en .
+
+pmi:refersTo
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Feature ;
+    rdfs:range brep:TopologicalEntity ;
+    rdfs:label "refers to"@en ;
+    rdfs:comment "Links a shape aspect (materialised as brep:Feature) to the topological entity it names. Emitted from GEOMETRIC_ITEM_SPECIFIC_USAGE. Composes with pmi:hasTarget through the property-chain axiom hasTarget ∘ refersTo ⊑ hasTopologicalTarget."@en .
+
+
+# =============================================================================
+# 3  Units and computable engineering values
+# =============================================================================
+
+pmi:Unit
+    a owl:Class ;
+    rdfs:label "Unit"@en ;
+    rdfs:comment "A unit associated with an engineering measure value."@en ;
+    skos:closeMatch <urn:step:NAMED_UNIT>, <urn:step:UNIT> .
+
+pmi:LengthMeasureValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Length measure value"@en ;
+    skos:closeMatch <urn:step:LENGTH_MEASURE_WITH_UNIT> .
+
+pmi:AngleMeasureValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Angle measure value"@en ;
+    skos:closeMatch <urn:step:PLANE_ANGLE_MEASURE_WITH_UNIT> .
+
+pmi:RatioMeasureValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Ratio measure value"@en .
+
+pmi:RoughnessMeasureValue
+    a owl:Class ;
+    rdfs:subClassOf pmi:LengthMeasureValue ;
+    rdfs:label "Roughness measure value"@en .
+
+pmi:hasUnit
+    a owl:ObjectProperty ;
+    rdfs:domain brep:MeasureValue ;
+    rdfs:range pmi:Unit ;
+    rdfs:label "has unit"@en .
+
+pmi:numericValue
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:MeasureValue ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "numeric value"@en .
+
+pmi:unitName
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:Unit ;
+    rdfs:range xsd:string ;
+    rdfs:label "unit name"@en .
+
+pmi:unitSymbol
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:Unit ;
+    rdfs:range xsd:string ;
+    rdfs:label "unit symbol"@en .
+
+pmi:unitScaleToSI
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:Unit ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "unit scale to SI"@en ;
+    rdfs:comment "Multiplicative factor for conversion to the corresponding SI unit."@en .
+
+pmi:unitOffsetToSI
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:Unit ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "unit offset to SI"@en .
+
+
+# =============================================================================
+# 4  Dimensions
+# =============================================================================
+
+pmi:Dimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIElement ;
+    rdfs:label "Dimension"@en ;
+    rdfs:comment "A machine-readable dimensional characteristic attached directly to one or more topological targets."@en ;
+    skos:closeMatch <urn:step:DIMENSIONAL_CHARACTERISTIC> .
+
+pmi:DimensionalSize
+    a owl:Class ;
+    rdfs:subClassOf pmi:Dimension ;
+    rdfs:label "Dimensional size"@en ;
+    rdfs:comment "A size characteristic of one or more topological targets."@en ;
+    skos:closeMatch <urn:step:DIMENSIONAL_SIZE> .
+
+pmi:DimensionalLocation
+    a owl:Class ;
+    rdfs:subClassOf pmi:Dimension ;
+    rdfs:label "Dimensional location"@en ;
+    rdfs:comment "A dimensional relationship between two or more topological targets."@en ;
+    skos:closeMatch <urn:step:DIMENSIONAL_LOCATION> .
+
+pmi:LinearDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:Dimension ;
+    rdfs:label "Linear dimension"@en .
+
+pmi:AngularDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:Dimension ;
+    rdfs:label "Angular dimension"@en .
+
+pmi:AngularSize
+    a owl:Class ;
+    rdfs:subClassOf pmi:DimensionalSize, pmi:AngularDimension ;
+    rdfs:label "Angular size"@en ;
+    skos:closeMatch <urn:step:ANGULAR_SIZE> .
+
+pmi:AngularLocation
+    a owl:Class ;
+    rdfs:subClassOf pmi:DimensionalLocation, pmi:AngularDimension ;
+    rdfs:label "Angular location"@en ;
+    skos:closeMatch <urn:step:ANGULAR_LOCATION> .
+
+pmi:RadialDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:DimensionalSize ;
+    rdfs:label "Radial dimension"@en ;
+    skos:closeMatch <urn:step:RADIUS_DIMENSION> .
+
+pmi:DiameterDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:DimensionalSize ;
+    rdfs:label "Diameter dimension"@en ;
+    skos:closeMatch <urn:step:DIAMETER_DIMENSION> .
+
+pmi:DepthDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:DimensionalSize, pmi:LinearDimension ;
+    rdfs:label "Depth dimension"@en .
+
+pmi:ArcLengthDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:DimensionalSize, pmi:LinearDimension ;
+    rdfs:label "Arc-length dimension"@en .
+
+pmi:TaperDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:Dimension ;
+    rdfs:label "Taper dimension"@en .
+
+pmi:SlopeDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:Dimension ;
+    rdfs:label "Slope dimension"@en .
+
+pmi:CoordinateDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:DimensionalLocation ;
+    rdfs:label "Coordinate dimension"@en .
+
+pmi:OrdinateDimension
+    a owl:Class ;
+    rdfs:subClassOf pmi:CoordinateDimension ;
+    rdfs:label "Ordinate dimension"@en .
+
+pmi:hasNominalValue
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:Dimension ;
+    rdfs:range brep:MeasureValue ;
+    rdfs:label "has nominal value"@en .
+
+pmi:hasQualifier
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:DimensionalSize ;
+    rdfs:range xsd:string ;
+    rdfs:label "has qualifier"@en ;
+    rdfs:comment "STEP DIMENSIONAL_SIZE 'name' field: 'diameter', 'radius', 'arc length', etc."@en .
+
+pmi:hasSlopeRatio
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SlopeDimension ;
+    rdfs:range pmi:RatioMeasureValue ;
+    rdfs:label "has slope ratio"@en .
+
+pmi:hasTaperRatio
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:TaperDimension ;
+    rdfs:range pmi:RatioMeasureValue ;
+    rdfs:label "has taper ratio"@en .
+
+pmi:multiplicity
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:Dimension ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "multiplicity"@en .
+
+pmi:isBasic
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:Dimension ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "is basic dimension"@en ;
+    rdfs:comment "True if this dimension is a theoretically exact dimension (TED / basic dimension in ASME Y14.5). Requires an explicit source declaration; absence of a plus/minus tolerance does not imply a basic dimension or zero actual deviation."@en .
+
+
+# =============================================================================
+# 5  Size tolerances
+# =============================================================================
+
+pmi:SizeTolerance
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIElement ;
+    rdfs:label "Size tolerance"@en .
+
+pmi:PlusMinusTolerance
+    a owl:Class ;
+    rdfs:subClassOf pmi:SizeTolerance ;
+    rdfs:label "Plus/minus tolerance"@en ;
+    skos:closeMatch <urn:step:PLUS_MINUS_TOLERANCE> .
+
+pmi:BilateralTolerance
+    a owl:Class ;
+    rdfs:subClassOf pmi:PlusMinusTolerance ;
+    rdfs:label "Bilateral tolerance"@en .
+
+pmi:UnilateralTolerance
+    a owl:Class ;
+    rdfs:subClassOf pmi:PlusMinusTolerance ;
+    rdfs:label "Unilateral tolerance"@en .
+
+pmi:LimitsTolerance
+    a owl:Class ;
+    rdfs:subClassOf pmi:SizeTolerance ;
+    rdfs:label "Limits tolerance"@en .
+
+pmi:LimitsAndFitsTolerance
+    a owl:Class ;
+    rdfs:subClassOf pmi:SizeTolerance ;
+    rdfs:label "Limits and fits tolerance"@en ;
+    skos:closeMatch <urn:step:LIMITS_AND_FITS> .
+
+pmi:hasTolerancedDimension
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SizeTolerance ;
+    rdfs:range pmi:Dimension ;
+    rdfs:label "has toleranced dimension"@en .
+
+pmi:hasUpperDeviation
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SizeTolerance ;
+    rdfs:range brep:MeasureValue ;
+    rdfs:label "has upper deviation"@en .
+
+pmi:hasLowerDeviation
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SizeTolerance ;
+    rdfs:range brep:MeasureValue ;
+    rdfs:label "has lower deviation"@en .
+
+pmi:hasUpperLimit
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:LimitsTolerance ;
+    rdfs:range brep:MeasureValue ;
+    rdfs:label "has upper limit"@en .
+
+pmi:hasLowerLimit
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:LimitsTolerance ;
+    rdfs:range brep:MeasureValue ;
+    rdfs:label "has lower limit"@en .
+
+pmi:fitDesignation
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:LimitsAndFitsTolerance ;
+    rdfs:range xsd:string ;
+    rdfs:label "fit designation"@en .
+
+
+# =============================================================================
+# 6  Geometric tolerances
+# =============================================================================
+
+pmi:GeometricTolerance
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIElement ;
+    rdfs:label "Geometric tolerance"@en ;
+    rdfs:comment "A GD&T requirement with a magnitude, one or more direct topological targets, an optional datum reference frame, and an optional basic tolerance-zone form."@en ;
+    skos:closeMatch <urn:step:GEOMETRIC_TOLERANCE> .
+
+pmi:FormTolerance a owl:Class ; rdfs:subClassOf pmi:GeometricTolerance ; rdfs:label "Form tolerance"@en .
+pmi:FlatnessTolerance a owl:Class ; rdfs:subClassOf pmi:FormTolerance ; rdfs:label "Flatness tolerance"@en ; skos:closeMatch <urn:step:FLATNESS_TOLERANCE> .
+pmi:StraightnessTolerance a owl:Class ; rdfs:subClassOf pmi:FormTolerance ; rdfs:label "Straightness tolerance"@en ; skos:closeMatch <urn:step:STRAIGHTNESS_TOLERANCE> .
+pmi:CircularityTolerance a owl:Class ; rdfs:subClassOf pmi:FormTolerance ; rdfs:label "Circularity tolerance"@en ; skos:closeMatch <urn:step:CIRCULARITY_TOLERANCE> .
+pmi:RoundnessTolerance a owl:Class ; rdfs:subClassOf pmi:FormTolerance ; rdfs:label "Roundness tolerance"@en ; skos:closeMatch <urn:step:ROUNDNESS_TOLERANCE> .
+pmi:CylindricityTolerance a owl:Class ; rdfs:subClassOf pmi:FormTolerance ; rdfs:label "Cylindricity tolerance"@en ; skos:closeMatch <urn:step:CYLINDRICITY_TOLERANCE> .
+
+pmi:ProfileTolerance a owl:Class ; rdfs:subClassOf pmi:GeometricTolerance ; rdfs:label "Profile tolerance"@en .
+pmi:LineProfileTolerance a owl:Class ; rdfs:subClassOf pmi:ProfileTolerance ; rdfs:label "Line-profile tolerance"@en ; skos:closeMatch <urn:step:LINE_PROFILE_TOLERANCE> .
+pmi:SurfaceProfileTolerance a owl:Class ; rdfs:subClassOf pmi:ProfileTolerance ; rdfs:label "Surface-profile tolerance"@en ; skos:closeMatch <urn:step:SURFACE_PROFILE_TOLERANCE> .
+
+pmi:OrientationTolerance a owl:Class ; rdfs:subClassOf pmi:GeometricTolerance ; rdfs:label "Orientation tolerance"@en .
+pmi:PerpendicularityTolerance a owl:Class ; rdfs:subClassOf pmi:OrientationTolerance ; rdfs:label "Perpendicularity tolerance"@en ; skos:closeMatch <urn:step:PERPENDICULARITY_TOLERANCE> .
+pmi:ParallelismTolerance a owl:Class ; rdfs:subClassOf pmi:OrientationTolerance ; rdfs:label "Parallelism tolerance"@en ; skos:closeMatch <urn:step:PARALLELISM_TOLERANCE> .
+pmi:AngularityTolerance a owl:Class ; rdfs:subClassOf pmi:OrientationTolerance ; rdfs:label "Angularity tolerance"@en ; skos:closeMatch <urn:step:ANGULARITY_TOLERANCE> .
+
+pmi:LocationTolerance a owl:Class ; rdfs:subClassOf pmi:GeometricTolerance ; rdfs:label "Location tolerance"@en .
+pmi:PositionTolerance a owl:Class ; rdfs:subClassOf pmi:LocationTolerance ; rdfs:label "Position tolerance"@en ; skos:closeMatch <urn:step:POSITION_TOLERANCE> .
+pmi:CoaxialityTolerance a owl:Class ; rdfs:subClassOf pmi:LocationTolerance ; rdfs:label "Coaxiality tolerance"@en ; skos:closeMatch <urn:step:COAXIALITY_TOLERANCE> .
+pmi:ConcentricityTolerance a owl:Class ; rdfs:subClassOf pmi:LocationTolerance ; rdfs:label "Concentricity tolerance"@en ; skos:closeMatch <urn:step:CONCENTRICITY_TOLERANCE> .
+pmi:SymmetryTolerance a owl:Class ; rdfs:subClassOf pmi:LocationTolerance ; rdfs:label "Symmetry tolerance"@en ; skos:closeMatch <urn:step:SYMMETRY_TOLERANCE> .
+
+pmi:RunoutTolerance a owl:Class ; rdfs:subClassOf pmi:GeometricTolerance ; rdfs:label "Runout tolerance"@en .
+pmi:CircularRunoutTolerance a owl:Class ; rdfs:subClassOf pmi:RunoutTolerance ; rdfs:label "Circular-runout tolerance"@en ; skos:closeMatch <urn:step:CIRCULAR_RUNOUT_TOLERANCE> .
+pmi:TotalRunoutTolerance a owl:Class ; rdfs:subClassOf pmi:RunoutTolerance ; rdfs:label "Total-runout tolerance"@en ; skos:closeMatch <urn:step:TOTAL_RUNOUT_TOLERANCE> .
+
+pmi:hasToleranceMagnitude
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range pmi:LengthMeasureValue ;
+    rdfs:label "has tolerance magnitude"@en .
+
+pmi:gdtSymbol
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range xsd:string ;
+    rdfs:label "GD&T symbol"@en .
+
+pmi:CompositeTolerance
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIEntity ;
+    rdfs:label "Composite tolerance"@en ;
+    rdfs:comment "A pair of tolerance segments that share features and datums but have different magnitudes: the pattern-locating tolerance zone framework (PLTZF, upper segment) and the feature-relating tolerance zone framework (FRTZF, lower segment). ASME Y14.5-2018 §10.5 / ISO 5458."@en ;
+    skos:closeMatch <urn:step:GEOMETRIC_TOLERANCE_RELATIONSHIP> .
+
+pmi:hasUpperSegment
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:CompositeTolerance ;
+    rdfs:range pmi:GeometricTolerance ;
+    rdfs:label "has upper segment"@en ;
+    rdfs:comment "The pattern-locating tolerance zone framework (PLTZF) — larger magnitude, references full DRF."@en .
+
+pmi:hasLowerSegment
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:CompositeTolerance ;
+    rdfs:range pmi:GeometricTolerance ;
+    rdfs:label "has lower segment"@en ;
+    rdfs:comment "The feature-relating tolerance zone framework (FRTZF) — smaller magnitude, refines orientation of pattern only."@en .
+
+
+# =============================================================================
+# 7  Basic tolerance zones
+# =============================================================================
+
+pmi:ToleranceZone
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIEntity ;
+    rdfs:label "Tolerance zone"@en ;
+    rdfs:comment "The geometric region within which the controlled feature must lie. Only the basic zone form is represented in this lightweight profile."@en ;
+    skos:closeMatch <urn:step:TOLERANCE_ZONE> .
+
+pmi:ToleranceZoneForm
+    a owl:Class ;
+    rdfs:label "Tolerance-zone form"@en ;
+    skos:closeMatch <urn:step:TOLERANCE_ZONE_FORM> .
+
+pmi:CylindricalZoneForm a pmi:ToleranceZoneForm ; rdfs:label "cylindrical zone form"@en .
+pmi:SphericalZoneForm a pmi:ToleranceZoneForm ; rdfs:label "spherical zone form"@en .
+pmi:CircularZoneForm a pmi:ToleranceZoneForm ; rdfs:label "circular zone form"@en .
+pmi:PlanarZoneForm a pmi:ToleranceZoneForm ; rdfs:label "planar zone form"@en .
+pmi:BetweenParallelLinesZoneForm a pmi:ToleranceZoneForm ; rdfs:label "between parallel lines zone form"@en .
+pmi:BetweenParallelPlanesZoneForm a pmi:ToleranceZoneForm ; rdfs:label "between parallel planes zone form"@en .
+
+pmi:hasToleranceZone
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range pmi:ToleranceZone ;
+    rdfs:label "has tolerance zone"@en .
+
+pmi:hasToleranceZoneForm
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:ToleranceZone ;
+    rdfs:range pmi:ToleranceZoneForm ;
+    rdfs:label "has tolerance-zone form"@en .
+
+pmi:ProjectedToleranceZone
+    a owl:Class ;
+    rdfs:subClassOf pmi:ToleranceZone ;
+    rdfs:label "Projected tolerance zone"@en ;
+    rdfs:comment "A tolerance zone that extends above (or below) the toleranced surface by a projection length. Used for threaded and press-fit holes where the tolerance applies to the mating hardware axis, not the hole itself. ASME Y14.5-2018 §10.3.5 / ISO 10578."@en ;
+    skos:closeMatch <urn:step:PROJECTED_ZONE_DEFINITION> .
+
+pmi:hasProjectionLength
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:ProjectedToleranceZone ;
+    rdfs:range pmi:LengthMeasureValue ;
+    rdfs:label "has projection length"@en .
+
+
+# =============================================================================
+# 8  Datums and datum reference frames
+# =============================================================================
+
+pmi:DatumTarget
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIElement ;
+    rdfs:label "Datum target"@en ;
+    rdfs:comment "A restricted target represented only through topological targets in this profile: vertices for points, edges for lines or curves, and faces for areas."@en ;
+    skos:closeMatch <urn:step:DATUM_FEATURE>, <urn:step:DATUM_TARGET>, <urn:step:PLACED_DATUM_TARGET_FEATURE> .
+
+pmi:PointDatumTarget a owl:Class ; rdfs:subClassOf pmi:DatumTarget ; rdfs:label "Point datum target"@en .
+pmi:LineDatumTarget a owl:Class ; rdfs:subClassOf pmi:DatumTarget ; rdfs:label "Line datum target"@en .
+pmi:CircularDatumTarget a owl:Class ; rdfs:subClassOf pmi:DatumTarget ; rdfs:label "Circular datum target"@en .
+pmi:RectangularDatumTarget a owl:Class ; rdfs:subClassOf pmi:DatumTarget ; rdfs:label "Rectangular datum target"@en .
+pmi:AreaDatumTarget a owl:Class ; rdfs:subClassOf pmi:DatumTarget ; rdfs:label "Area datum target"@en .
+
+pmi:Datum
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIEntity ;
+    rdfs:label "Datum"@en ;
+    rdfs:comment "A theoretically exact reference established from one or more datum features or datum targets. It is not linked directly to B-Rep geometry in this profile."@en ;
+    skos:closeMatch <urn:step:DATUM> .
+
+pmi:CommonDatum
+    a owl:Class ;
+    rdfs:subClassOf pmi:Datum ;
+    rdfs:label "Common datum"@en ;
+    skos:closeMatch <urn:step:COMMON_DATUM> .
+
+pmi:DatumReferenceFrame
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIEntity ;
+    rdfs:label "Datum reference frame"@en ;
+    skos:altLabel "Datum system"@en ;
+    rdfs:comment "An ordered set of one to three datum references."@en ;
+    skos:closeMatch <urn:step:DATUM_SYSTEM> .
+
+pmi:DatumReference
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIEntity ;
+    rdfs:label "Datum reference"@en ;
+    rdfs:comment "One ordered reference to a datum within a datum reference frame."@en ;
+    skos:closeMatch <urn:step:DATUM_REFERENCE_COMPARTMENT> .
+
+pmi:hasDatumReferenceFrame
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range pmi:DatumReferenceFrame ;
+    rdfs:label "has datum reference frame"@en .
+
+pmi:usesDatum
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range pmi:Datum ;
+    rdfs:label "uses datum"@en ;
+    rdfs:comment "Direct validation-oriented link from a geometric tolerance to each datum in its reference frame."@en .
+
+pmi:primaryDatum
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf pmi:usesDatum ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range pmi:Datum ;
+    rdfs:label "primary datum"@en .
+
+pmi:secondaryDatum
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf pmi:usesDatum ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range pmi:Datum ;
+    rdfs:label "secondary datum"@en .
+
+pmi:tertiaryDatum
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf pmi:usesDatum ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range pmi:Datum ;
+    rdfs:label "tertiary datum"@en .
+
+pmi:hasDatumReference
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:DatumReferenceFrame ;
+    rdfs:range pmi:DatumReference ;
+    rdfs:label "has datum reference"@en .
+
+pmi:referencesDatum
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:DatumReference ;
+    rdfs:range pmi:Datum ;
+    rdfs:label "references datum"@en .
+
+pmi:establishedBy
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:Datum ;
+    rdfs:range pmi:DatumTarget ;
+    rdfs:label "established by"@en .
+
+pmi:hasCommonDatumComponent
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:CommonDatum ;
+    rdfs:range pmi:Datum ;
+    rdfs:label "has common-datum component"@en .
+
+pmi:hasTargetDiameter
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:CircularDatumTarget ;
+    rdfs:range pmi:LengthMeasureValue ;
+    rdfs:label "has target diameter"@en .
+
+pmi:hasTargetWidth
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:RectangularDatumTarget ;
+    rdfs:range pmi:LengthMeasureValue ;
+    rdfs:label "has target width"@en .
+
+pmi:hasTargetHeight
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:RectangularDatumTarget ;
+    rdfs:range pmi:LengthMeasureValue ;
+    rdfs:label "has target height"@en .
+
+pmi:datumLabel
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:Datum ;
+    rdfs:range xsd:string ;
+    rdfs:label "datum label"@en .
+
+pmi:precedence
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:DatumReference ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "precedence"@en ;
+    rdfs:comment "1 = primary, 2 = secondary, 3 = tertiary."@en .
+
+pmi:targetLabel
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:DatumTarget ;
+    rdfs:range xsd:string ;
+    rdfs:label "target label"@en .
+
+
+# =============================================================================
+# 9  Surface texture
+# =============================================================================
+
+pmi:SurfaceTextureSpecification
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIElement ;
+    rdfs:label "Surface-texture specification"@en ;
+    rdfs:comment "A surface-texture requirement attached directly to one or more topological targets, normally faces."@en ;
+    skos:closeMatch <urn:step:SURFACE_TEXTURE_REPRESENTATION> .
+
+pmi:SurfaceTextureParameter
+    a owl:Class ;
+    rdfs:subClassOf pmi:PMIEntity ;
+    rdfs:label "Surface-texture parameter"@en .
+
+pmi:hasSurfaceTextureParameter
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SurfaceTextureSpecification ;
+    rdfs:range pmi:SurfaceTextureParameter ;
+    rdfs:label "has surface-texture parameter"@en .
+
+pmi:hasParameterValue
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SurfaceTextureParameter ;
+    rdfs:range pmi:RoughnessMeasureValue ;
+    rdfs:label "has parameter value"@en .
+
+pmi:hasParameterUpperLimit
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SurfaceTextureParameter ;
+    rdfs:range pmi:RoughnessMeasureValue ;
+    rdfs:label "has parameter upper limit"@en .
+
+pmi:hasParameterLowerLimit
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SurfaceTextureParameter ;
+    rdfs:range pmi:RoughnessMeasureValue ;
+    rdfs:label "has parameter lower limit"@en .
+
+pmi:hasSamplingLength
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SurfaceTextureSpecification ;
+    rdfs:range pmi:LengthMeasureValue ;
+    rdfs:label "has sampling length"@en .
+
+pmi:hasEvaluationLength
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SurfaceTextureSpecification ;
+    rdfs:range pmi:LengthMeasureValue ;
+    rdfs:label "has evaluation length"@en .
+
+pmi:hasMachiningAllowance
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:SurfaceTextureSpecification ;
+    rdfs:range pmi:LengthMeasureValue ;
+    rdfs:label "has machining allowance"@en .
+
+pmi:roughnessParameter
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:SurfaceTextureParameter ;
+    rdfs:range xsd:string ;
+    rdfs:label "roughness parameter"@en .
+
+pmi:filterSpecification
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:SurfaceTextureSpecification ;
+    rdfs:range xsd:string ;
+    rdfs:label "filter specification"@en .
+
+pmi:measuringMethod
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:SurfaceTextureSpecification ;
+    rdfs:range xsd:string ;
+    rdfs:label "measuring method"@en .
+
+
+# =============================================================================
+# 10  Material-condition and free-state modifiers
+# =============================================================================
+# Two orthogonal modifier hierarchies drive the geometric effect of a callout:
+#   - Material Condition Modifier (on the tolerance): MMC / LMC / RFS.
+#     Semantics: tolerance zone grows/shrinks with the actual size of the
+#     controlled feature (ASME Y14.5-2018 §5, ISO 2692).
+#   - Material Boundary Modifier (on the datum reference): MMB / LMB / RMB.
+#     Semantics: datum floats within its material boundary envelope; adds
+#     translational/rotational freedom to the DRF (ASME Y14.5-2018 §7.11).
+# Independent booleans capture tangent-plane and free-state modifiers.
+# =============================================================================
+
+pmi:MaterialConditionModifier
+    a owl:Class ;
+    rdfs:label "Material condition modifier"@en ;
+    rdfs:comment "Modifier on the tolerance side that lets the zone size vary with the actual feature size. Enumeration: MMC, LMC, RFS."@en .
+
+pmi:MaximumMaterialCondition
+    a pmi:MaterialConditionModifier ;
+    rdfs:label "maximum material condition (MMC, Ⓜ)"@en .
+
+pmi:LeastMaterialCondition
+    a pmi:MaterialConditionModifier ;
+    rdfs:label "least material condition (LMC, Ⓛ)"@en .
+
+pmi:RegardlessOfFeatureSize
+    a pmi:MaterialConditionModifier ;
+    rdfs:label "regardless of feature size (RFS, default)"@en .
+
+pmi:hasMaterialCondition
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range pmi:MaterialConditionModifier ;
+    rdfs:label "has material condition"@en .
+
+pmi:MaterialBoundaryModifier
+    a owl:Class ;
+    rdfs:label "Material boundary modifier"@en ;
+    rdfs:comment "Modifier on a datum reference that lets the datum float within its material boundary envelope. Enumeration: MMB, LMB, RMB."@en .
+
+pmi:MaximumMaterialBoundary
+    a pmi:MaterialBoundaryModifier ;
+    rdfs:label "maximum material boundary (MMB)"@en .
+
+pmi:LeastMaterialBoundary
+    a pmi:MaterialBoundaryModifier ;
+    rdfs:label "least material boundary (LMB)"@en .
+
+pmi:RegardlessMaterialBoundary
+    a pmi:MaterialBoundaryModifier ;
+    rdfs:label "regardless material boundary (RMB, default)"@en .
+
+pmi:hasMaterialBoundary
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:DatumReference ;
+    rdfs:range pmi:MaterialBoundaryModifier ;
+    rdfs:label "has material boundary"@en .
+
+pmi:tangentPlaneModifier
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "tangent plane modifier (Ⓣ)"@en ;
+    rdfs:comment "True if the callout is qualified with the tangent-plane modifier — the toleranced form is the tangent plane to the surface rather than the surface itself. ASME Y14.5-2018 §6.5."@en .
+
+pmi:freeStateModifier
+    a owl:DatatypeProperty ;
+    rdfs:domain pmi:GeometricTolerance ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "free state modifier (Ⓕ)"@en ;
+    rdfs:comment "True if the callout applies in the free (unrestrained) state — only relevant for flexible parts. ASME Y14.5-2018 §5.5, ISO 10579."@en .
+
+
+# =============================================================================
+# 11  Feature groups (patterns and multi-element bundles)
+# =============================================================================
+# Composite group shape aspects group several features that share one PMI
+# callout. Two semantically distinct sub-cases exist in STEP AP242:
+#   - 'pattern of features' -> pmi:Pattern (holes on a bolt circle, etc.).
+#   - 'multiple elements'   -> pmi:MultiElementGroup (CZ-like coupling).
+# =============================================================================
+
+pmi:Pattern
+    a owl:Class ;
+    rdfs:subClassOf brep:Feature ;
+    rdfs:label "Pattern"@en ;
+    rdfs:comment "A group of features that share one PMI callout and move as a rigid group under the callout. ASME Y14.5-2018 §7.5."@en ;
+    skos:closeMatch <urn:step:COMPOSITE_GROUP_SHAPE_ASPECT> .
+
+pmi:MultiElementGroup
+    a owl:Class ;
+    rdfs:subClassOf brep:Feature ;
+    rdfs:label "Multi-element group"@en ;
+    rdfs:comment "A bundle of features treated together under a common-zone (CZ) or between-shape aspect. ISO 5458 CZ modifier."@en .
+
+pmi:hasMember
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Feature ;
+    rdfs:range brep:Feature ;
+    rdfs:label "has member"@en ;
+    rdfs:comment "A member feature of a pattern or multi-element group."@en .
+
+
+# PMI source contract: endpoint roles and explicit-unit numerical normalization.
+# This vocabulary does not assert deformation, dependency or completeness.
+
+pmi:hasRelatingTarget a owl:ObjectProperty ;
+    rdfs:domain pmi:DimensionalLocation ;
+    rdfs:range brep:TopologicalEntity ;
+    rdfs:comment "Source relating measurement endpoint; does not declare which feature moves."@en .
+
+pmi:hasRelatedTarget a owl:ObjectProperty ;
+    rdfs:domain pmi:DimensionalLocation ;
+    rdfs:range brep:TopologicalEntity ;
+    rdfs:comment "Source related measurement endpoint; does not declare a kinematic dependency."@en .
+
+pmi:hasSourceMeasure a owl:ObjectProperty ;
+    rdfs:range rdfs:Resource ;
+    rdfs:comment "Explicit source quantity record used for normalization; shared quantity nodes do not identify physical deviations."@en .
+
+pmi:hasSourceNominalMeasure a owl:ObjectProperty ;
+    rdfs:range rdfs:Resource ;
+    rdfs:comment "Source nominal quantity used when deriving signed deviations from absolute limits."@en .
+
+pmi:sourceUnit a owl:ObjectProperty ;
+    rdfs:range rdfs:Resource ;
+    rdfs:comment "Original explicit unit reference; no representation-context default is substituted."@en .
+
+pmi:hasSourceRecord a owl:ObjectProperty ;
+    rdfs:range rdfs:Resource ;
+    rdfs:comment "Provenance source record for a generated normalization record."@en .
+
+pmi:hasSourceToleranceValue a owl:ObjectProperty ;
+    rdfs:range rdfs:Resource ;
+    rdfs:comment "Source tolerance value or fit record."@en .
+
+pmi:hasSourceDimensionRepresentation a owl:ObjectProperty ;
+    rdfs:range rdfs:Resource ;
+    rdfs:comment "Source dimensional characteristic/representation association."@en .
+
+pmi:hasSourceQualifier a owl:ObjectProperty ;
+    rdfs:range rdfs:Resource ;
+    rdfs:comment "Source qualifier retained without silently assigning unsupported semantics."@en .
+
+pmi:sourceDimensionKind a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Original STEP dimension kind."@en .
+
+pmi:sourceKind a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Source record kind."@en .
+
+pmi:sourceDirectedLocation a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:comment "Source directed-measurement declaration; not manufacturing causality."@en .
+
+pmi:angleRelator a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Source angle selection/relator enumeration."@en .
+
+pmi:dimensionNormalizationProfile a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Versioned numerical source-normalization profile; never a declaration of complete PMI or TA readiness."@en .
+
+pmi:normalizationStatus a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Numerical normalization status: numbers-normalized, incomplete, unsupported or conflicting."@en .
+
+pmi:normalizationIssue a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Preserved diagnostic or unsupported interpretation, never an inferred zero."@en .
+
+pmi:hasRepresentationQualifier a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Source representation modifier/qualifier text; unsupported semantics remain explicit."@en .
+
+pmi:sourceUnitNormalizationDetail a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Source unit conversion evidence."@en .
+
+pmi:normalizationDerivation a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Provenance of a normalized or derived numerical quantity."@en .
+
+pmi:sourceNumericValue a owl:DatatypeProperty ; rdfs:range xsd:double .
+
+pmi:sourceUnitNormalizationFactor a owl:DatatypeProperty ; rdfs:range xsd:double .
+
+pmi:Millimetre a pmi:Unit ; pmi:unitName "millimetre" ; pmi:unitSymbol "mm" ; pmi:unitScaleToSI 0.001 .
+pmi:Radian a pmi:Unit ; pmi:unitName "radian" ; pmi:unitSymbol "rad" ; pmi:unitScaleToSI 1.0 .
+
+pmi:tolerance a rdfs:Datatype ;
+    rdfs:comment "Triple (upper, lower, nominal) of finite doubles in the unit of the measured quantity, with lower <= nominal <= upper."@en .
+
+pmi:hasToleranceValue a owl:DatatypeProperty ;
+    rdfs:domain pmi:SizeTolerance ; rdfs:range pmi:tolerance ;
+    rdfs:label "has tolerance value"@en ;
+    rdfs:comment "Absolute upper limit, lower limit and nominal of the controlled dimension. Its normalized measure supplies the unit."@en .
+pmi:measurementMethod a owl:ObjectProperty ;
+    rdfs:comment "Identifies how the source dimension measures its targets."@en .
+pmi:PerpendicularPlanarSeparation a owl:NamedIndividual ;
+    rdfs:comment "Unsigned separation of two specified planar features measured along their common normal."@en .
+pmi:sourceDescription a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Description on the original dimensional location; an omitted description is recorded as an empty string."@en .
+
+pmi:manufacturingProcess a owl:DatatypeProperty ; rdfs:range xsd:string .
+pmi:measurementDirection a owl:ObjectProperty ; rdfs:comment "Unit direction in model coordinates along which an increasing location dimension translates the dependent feature."@en .
+pmi:workpieceMaterial a owl:DatatypeProperty ; rdfs:range xsd:string .
+pmi:hasDefaultDimensionRule a owl:ObjectProperty .
+pmi:defaultHalfWidthMm a owl:DatatypeProperty ; rdfs:range xsd:decimal .
+pmi:policySource a owl:DatatypeProperty ; rdfs:range xsd:string .
+pmi:hasSourceValueFormat a owl:ObjectProperty .
+pmi:sourceValueFormat a owl:DatatypeProperty ; rdfs:range xsd:string .

@@ -1,0 +1,43 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix brepf: <http://www.example.org/brepf#> .
+
+<http://www.example.org/brepf> a owl:Ontology ;
+    rdfs:label "Query functions on B-Rep data"@en ;
+    rdfs:comment "Functions use geometry held by the query. An unsupported measurement raises a SPARQL expression error."@en ;
+    owl:versionInfo "3.5-physical-edge-depth" .
+
+brepf:GeometryFunction a owl:Class ;
+    rdfs:label "Geometry query function"@en .
+
+brepf:instanceGeometry a brepf:GeometryFunction ;
+    rdfs:label "Instantiate or reuse query geometry"@en ;
+    rdfs:comment "instanceGeometry(geometry,id,id) or instanceGeometry(geometry,geometry,id,id). Resolves both IDs in query-owned native hierarchies and returns true on success; no numerical operation is performed. Query completion releases the models."@en .
+
+brepf:minDistance a brepf:GeometryFunction ; rdfs:comment "Trimmed bounded point-set minimum distance, in normalized millimetres."@en .
+brepf:minAngle a brepf:GeometryFunction ; rdfs:comment "Unoriented axis/normal-field minimum angle in radians; general unestablished field extrema raise an error."@en .
+brepf:planarLoopArea a brepf:GeometryFunction ; rdfs:comment "Area in square millimetres enclosed by a single valid closed planar wire."@en .
+brepf:offset a brepf:GeometryFunction ; rdfs:comment "Signed normal distance in millimetres from a planar carrier to a consistently oriented planar cap. Requires a constant offset within the face precision."@en .
+brepf:ta-minDistance a brepf:GeometryFunction ; rdfs:comment "Nominal distance and estimated limits in millimetres. An optional nonnegative integer K (default 10) limits depth from each face. Boundary edges have depth one. An optional edge half-width in mm follows K and defaults to zero. Details record the assumed movements and omitted constraints."@en .
+brepf:ta-minAngle a brepf:GeometryFunction ; rdfs:comment "Nominal angle and estimated limits in radians. Optional integer K (default 10) limits the depth from each face. A missing dimension or tolerance contributes zero deviation. A uniform scale preserves angle."@en .
+brepf:ta-minDistanceDetails a brepf:GeometryFunction ; rdfs:comment "Distance estimate, sensitivities and omitted contributions as rdf:JSON. Accepts the same depth and edge half-width as the metric."@en .
+brepf:ta-minAngleDetails a brepf:GeometryFunction ; rdfs:comment "Angle estimate and the included or omitted contributions as rdf:JSON. Accepts the same depth and edge half-width as the metric."@en .
+brepf:area a brepf:GeometryFunction ; rdfs:comment "Square millimetres: area enclosed by a single valid closed planar wire, trimmed face area, face/shell surface-union area, or homogeneous solid-union material-boundary area. Overlaps count once; mixed sheet/material aggregates remain unsupported."@en .
+brepf:volume a brepf:GeometryFunction ; rdfs:comment "Cubic millimetres: valid solid, standalone valid closed shell, or homogeneous solid Compound/CompSolid material-union volume. Shells inside aggregates are not promoted to solids; overlaps count once."@en .
+brepf:parallel a brepf:GeometryFunction ; rdfs:comment "Certified common carrier-family membership, independent of trim overlap or contact. Validated roles are line, planarCurve and surface; different roles, including line-plane, are expression errors. Supported curved surfaces require a regular constant-normal-gap family, not merely parallel axes. Exact stored-value certificates establish positive results; ambiguous near-parallel and unsupported cases remain expression errors."@en .
+brepf:orthogonal a brepf:GeometryFunction ; rdfs:comment "Singleton direction roles have minimum angle pi/2 to numerical kernel precision."@en .
+brepf:concentric a brepf:GeometryFunction ; rdfs:comment "Compares the axes of analytic carriers. With a B-spline face and an analytic axis carrier in either order, true certifies a surface of revolution about the supplied axis. An unproved spline case raises an error. The spline acquires no unique axis."@en .
+brepf:rotationalSupport a brepf:GeometryFunction ; rdfs:comment "rotationalSupport(geometry, splineFace, analyticAxisCarrier) certifies exact local surface-of-revolution support about the supplied analytic axis. Supported positive-weight, nonperiodic, clamped C1 B-splines must be regular and separated from the axis over their entire support. Exact stored binary-rational polynomial identities and bounded sign proofs establish true; failed or unsupported proofs raise an error. Does not certify full angular trim coverage, a unique axis, material side or fillet role. The same spline proof is available through concentric in either operand order."@en .
+brepf:coplanar a brepf:GeometryFunction ; rdfs:comment "A common nominal supporting plane is established for the bounded entities."@en .
+brepf:intersects a brepf:GeometryFunction ; rdfs:comment "The bounded point sets meet to numerical kernel precision."@en .
+brepf:skew a brepf:GeometryFunction ; rdfs:comment "Two straight edges have skew supporting lines; nonlinear edges return false."@en .
+brepf:in a brepf:GeometryFunction ; rdfs:comment "Complete point-set containment with boundary included. A solid includes its material interior; a shell denotes its surface union."@en .
+brepf:tangent a brepf:GeometryFunction ; rdfs:comment "Two faces share an edge and have material dihedral pi over all shared edges; unestablished variation is an error."@en .
+brepf:convex a brepf:GeometryFunction ; rdfs:comment "Unary outward face-curvature classification or binary strictly convex material dihedral classification."@en .
+brepf:concave a brepf:GeometryFunction ; rdfs:comment "Unary outward face-curvature classification or binary strictly concave material dihedral classification."@en .
+brepf:connected a brepf:GeometryFunction ; rdfs:comment "Bounded approximation of material visibility between faces: true when an interior segment witness is found, false for an exclusion or when deterministic balanced endpoint sampling finds none within its budget. False negatives are possible; false is not a general nonexistence certificate. Shared boundary contact alone is insufficient. Default 64 segment attempts, configurable with CADVAL_CONNECTED_MAX_CANDIDATES. Invalid inputs, unavailable material regions and failed geometry computations remain expression errors."@en .
+brepf:projOverlap a brepf:GeometryFunction ; rdfs:comment "Project the first trimmed planar face onto the plane of the second along the second plane's normal. For planes that pass the angular check, return true when the common area exceeds the squared linear threshold. Holes remain excluded. The order of the faces matters."@en .
+brepf:withinZone a brepf:GeometryFunction ; rdfs:comment "Target meets the positive-factor-scaled minimum enclosing sphere of the reference entities. Curved-reference extrema not established by this implementation raise an error."@en .
+brepf:asymptotic a brepf:GeometryFunction ; rdfs:comment "An edge is contained in a face and has zero normal curvature along it; unestablished whole-edge cases raise an error."@en .
+brepf:hasEqualGap a brepf:GeometryFunction ;
+    rdfs:comment "For two trimmed spline faces extruded in a common direction, check a transverse correspondence on the overlapping axial interval. The final numeric argument is the allowed displacement error in millimetres. The whole corresponding profiles must agree with the measured gap and local normal direction within that precision. A missing certificate gives an expression error."@en .

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "queries": [
+    {"id":"tubes","label":"Tubes","file":"tubes.rq","description":"UC3 detects up to 10 tubes per model. The results identify the outer wall, bore and top."},
+    {"id":"holes","label":"Holes","file":"holes.rq","description":"Cylindrical or conical bore faces with a closed circular opening on a planar face.","requiresFunctions":true},
+    {"id":"violations","label":"UC3 · Unstable tubes","file":"violations.rq","description":"Tubes that violate H < 3D. A margin of zero also fails. Values are in mm."},
+    {"id":"parallel","label":"Parallel faces within 1 cm","file":"parallel.rq","description":"Five parallel reference faces (1) and every parallel neighbour (0) within 10 mm of any reference. The mm column shows the nearest distance.","requiresFunctions":true}
+  ]
+}

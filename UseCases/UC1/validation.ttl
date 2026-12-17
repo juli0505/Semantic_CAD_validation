@@ -1,0 +1,25 @@
+@prefix brep: <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix uc1: <http://www.example.org/BrepPMIOnt/uc1#> .
+
+uc1:SmallPlasticPartShape a sh:NodeShape ;
+    sh:targetSubjectsOf brep:hasShell ;
+    sh:sparql uc1:MissingMarking .
+
+uc1:MissingMarking a sh:SPARQLConstraint ;
+    sh:severity sh:Violation ;
+    sh:message "No material marking was detected on this plastic part of {?value} g." ;
+    sh:select """
+PREFIX brep: <http://www.example.org/BrepPMIOnt/brep#>
+PREFIX uc: <http://www.example.org/BrepPMIOnt/uc3#>
+PREFIX uc1: <http://www.example.org/BrepPMIOnt/uc1#>
+PREFIX brepf: <http://www.example.org/brepf#>
+SELECT DISTINCT $this ?value WHERE {
+  GRAPH ?g { $this a brep:Solid . FILTER EXISTS { $this brep:hasShell [] } }
+  ?g uc1:materialClass uc1:Plastic .
+  FILTER NOT EXISTS { ?g uc1:materialClass uc1:NonPlastic }
+  FILTER NOT EXISTS { ?m a uc1:Marking ; uc:inGraph ?g ; uc1:markedSolid $this . }
+  BIND(brepf:volume($this) * 0.0011 AS ?value)
+  FILTER(?value >= 5 && ?value <= 200)
+}
+""" .

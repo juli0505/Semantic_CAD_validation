@@ -1,0 +1,214 @@
+@prefix brep: <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix uc: <http://www.example.org/BrepPMIOnt/uc3#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+uc:Prefixes sh:declare
+    [ sh:prefix "brep" ; sh:namespace "http://www.example.org/BrepPMIOnt/brep#"^^xsd:anyURI ],
+    [ sh:prefix "ix" ; sh:namespace "urn:brep:uc3:index:"^^xsd:anyURI ],
+    [ sh:prefix "brepf" ; sh:namespace "http://www.example.org/brepf#"^^xsd:anyURI ],
+    [ sh:prefix "xsd" ; sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ],
+    [ sh:prefix "uc" ; sh:namespace "http://www.example.org/BrepPMIOnt/uc3#"^^xsd:anyURI ] .
+
+uc:TubePathShape a sh:NodeShape ; sh:order 0 ; sh:targetSubjectsOf brep:hasFace ;
+    sh:rule uc:IndexTubePaths .
+uc:TubeFeatureShape a sh:NodeShape ; sh:order 1 ; sh:targetSubjectsOf brep:hasSerialization ;
+    sh:rule uc:SelectTubeMouths, uc:DetectTubeFeature .
+
+uc:IndexTubePaths a sh:SPARQLRule ; sh:prefixes uc:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?tube ix:graph ?g ; ix:shell $this ; ix:outer ?outer ; ix:inner ?inner ; ix:top ?top ;
+        ix:outerRim ?oe ; ix:innerRim ?ie ; ix:path ?path .
+  ?path ix:length ?length ; ix:parent ?parent ; ix:rim ?first .
+} WHERE {
+  { SELECT DISTINCT $this ?g ?outer ?inner ?top ?oe ?ie ?parent ?first ?length WHERE {
+    { SELECT DISTINCT $this ?g ?outer ?inner ?top ?oe ?ie ?ro ?dx ?dy ?dz ?topX ?topY ?topZ WHERE {
+      GRAPH ?g {
+        $this brep:hasFace ?top .
+        ?top a brep:PlanarFace ; brep:orientation ?ts ; brep:hasSurface/brep:hasPlacement/brep:hasAxis ?axis ;
+             brep:hasOuterBound ?ob ; brep:hasBound ?ib .
+        FILTER NOT EXISTS { ?top brep:hasOuterBound ?ib }
+        { ?ob brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?oe . ?ib brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?ie }
+        UNION { ?ib brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?oe . ?ob brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?ie }
+        FILTER(LCASE(STR(?ts)) IN ("true","1","false","0"))
+        ?axis brep:dx ?nx ; brep:dy ?ny ; brep:dz ?nz .
+      }
+      { SELECT DISTINCT $this ?g ?outer ?oe ?oc ?op ?ro ?topX ?topY ?topZ WHERE { GRAPH ?g {
+        $this brep:hasFace ?outer .
+        ?outer (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?oe .
+        ?oe brep:startVertex ?ov ; brep:endVertex ?ov .
+        { ?oe brep:hasEdgeCurve ?oc } UNION { ?oe brep:hasEdgeCurve/brep:hasBasisCurve ?basis . ?basis brep:hasBasisCurve* ?oc }
+        ?oc a brep:Circle ; brep:hasRadius/brep:value ?ro ; brep:hasPlacement/brep:hasLocation ?op .
+        ?op brep:hasX/brep:value ?topX ; brep:hasY/brep:value ?topY ; brep:hasZ/brep:value ?topZ .
+        ?outer a ?wallType ; brep:orientation ?sense .
+        FILTER(?wallType IN (brep:CylindricalFace,brep:ConicalFace) && LCASE(STR(?sense)) IN ("true","1"))
+      } } }
+      { SELECT DISTINCT $this ?g ?inner ?ie ?ic ?ip ?ri WHERE { GRAPH ?g {
+        $this brep:hasFace ?inner .
+        ?inner (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?ie .
+        ?ie brep:startVertex ?iv ; brep:endVertex ?iv .
+        { ?ie brep:hasEdgeCurve ?ic } UNION { ?ie brep:hasEdgeCurve/brep:hasBasisCurve ?basis . ?basis brep:hasBasisCurve* ?ic }
+        ?ic a brep:Circle ; brep:hasRadius/brep:value ?ri ; brep:hasPlacement/brep:hasLocation ?ip .
+        ?ip brep:hasX/brep:value ?inX ; brep:hasY/brep:value ?inY ; brep:hasZ/brep:value ?inZ .
+        ?inner a ?wallType ; brep:orientation ?sense .
+        FILTER(?wallType IN (brep:CylindricalFace,brep:ConicalFace) && LCASE(STR(?sense)) IN ("false","0"))
+      } } }
+      FILTER(?outer!=?inner && ?outer!=?top && ?inner!=?top && ?oe!=?ie)
+      FILTER(xsd:double(?ro)>xsd:double(?ri) && xsd:double(?ri)>0)
+      BIND(IF(LCASE(STR(?ts)) IN ("true","1"),1,-1) AS ?sign)
+      BIND(?sign*xsd:double(?nx) AS ?dx) BIND(?sign*xsd:double(?ny) AS ?dy) BIND(?sign*xsd:double(?nz) AS ?dz)
+      FILTER EXISTS { GRAPH ?g {
+        ?inner (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/(brep:hasVertex|brep:hasOrientedEdge/brep:refersToEdge/(brep:startVertex|brep:endVertex))/brep:hasVertexPoint ?v .
+        ?v brep:hasX/brep:value ?vX ; brep:hasY/brep:value ?vY ; brep:hasZ/brep:value ?vZ .
+      } FILTER(((xsd:double(?vX)-xsd:double(?topX))*?dx + (xsd:double(?vY)-xsd:double(?topY))*?dy + (xsd:double(?vZ)-xsd:double(?topZ))*?dz) < 0) }
+      FILTER(brepf:concentric(?outer,?oc) &&
+             brepf:concentric(?inner,?ic) &&
+             brepf:coplanar(?top,?op) &&
+             brepf:coplanar(?top,?ip))
+    } }
+    { SELECT DISTINCT $this ?g ?outer ?first ?fr ?firstX ?firstY ?firstZ WHERE { GRAPH ?g {
+      $this brep:hasFace ?outer .
+      ?outer (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?first .
+      ?first brep:startVertex ?fs ; brep:endVertex ?fe .
+      { ?first brep:hasEdgeCurve ?fc } UNION { ?first brep:hasEdgeCurve/brep:hasBasisCurve ?basis . ?basis brep:hasBasisCurve* ?fc }
+      ?fc a brep:Circle ; brep:hasRadius/brep:value ?fr ; brep:hasPlacement/brep:hasLocation ?fp .
+      ?fp brep:hasX/brep:value ?firstX ; brep:hasY/brep:value ?firstY ; brep:hasZ/brep:value ?firstZ .
+    } } }
+    {
+      GRAPH ?g { ?parent (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?first . $this brep:hasFace ?parent }
+      BIND(?first AS ?seat) BIND(1 AS ?length)
+    } UNION {
+      { SELECT DISTINCT $this ?g ?base ?first ?seat WHERE { GRAPH ?g {
+          $this brep:hasFace ?base .
+          ?base (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?first .
+          ?base (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?seat .
+          FILTER(?first!=?seat)
+      } } }
+      BIND(2 AS ?length)
+    } UNION {
+      { SELECT DISTINCT $this ?g ?middle ?joint ?jointX ?jointY ?jointZ WHERE { GRAPH ?g {
+        $this brep:hasFace ?middle .
+        ?middle (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?joint .
+        ?joint brep:startVertex ?js ; brep:endVertex ?je .
+        { ?joint brep:hasEdgeCurve ?jc } UNION { ?joint brep:hasEdgeCurve/brep:hasBasisCurve ?basis . ?basis brep:hasBasisCurve* ?jc }
+        ?jc a brep:Circle ; brep:hasRadius/brep:value ?jr ; brep:hasPlacement/brep:hasLocation ?jp .
+        ?jp brep:hasX/brep:value ?jointX ; brep:hasY/brep:value ?jointY ; brep:hasZ/brep:value ?jointZ .
+      } } }
+      { SELECT DISTINCT $this ?g ?middle ?first WHERE { GRAPH ?g {
+          $this brep:hasFace ?middle . ?middle (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?first ; a ?mt .
+          FILTER(?mt IN (brep:CylindricalFace,brep:ConicalFace))
+      } } }
+      { SELECT DISTINCT $this ?g ?base ?joint ?seat WHERE { GRAPH ?g {
+          $this brep:hasFace ?base .
+          ?base (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?joint .
+          ?base (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?seat .
+          FILTER(?joint!=?seat)
+      } } }
+      BIND(3 AS ?length)
+    }
+    { SELECT DISTINCT $this ?g ?parent ?seat ?ss ?se ?seatX ?seatY ?seatZ WHERE { GRAPH ?g {
+      $this brep:hasFace ?parent .
+      ?parent (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?seat .
+      ?seat brep:startVertex ?ss ; brep:endVertex ?se .
+      { ?seat brep:hasEdgeCurve ?sc } UNION { ?seat brep:hasEdgeCurve/brep:hasBasisCurve ?basis . ?basis brep:hasBasisCurve* ?sc }
+      ?sc a brep:Circle ; brep:hasRadius/brep:value ?sr ; brep:hasPlacement/brep:hasLocation ?sp .
+      ?sp brep:hasX/brep:value ?seatX ; brep:hasY/brep:value ?seatY ; brep:hasZ/brep:value ?seatZ .
+    } } }
+    FILTER(?first!=?oe && ((xsd:double(?firstX)-xsd:double(?topX))*?dx + (xsd:double(?firstY)-xsd:double(?topY))*?dy + (xsd:double(?firstZ)-xsd:double(?topZ))*?dz) < 0)
+    FILTER(EXISTS { GRAPH ?g { ?outer a brep:CylindricalFace } } || xsd:double(?fr)>xsd:double(?ro))
+    FILTER(brepf:concentric(?outer,?first))
+    FILTER(?parent NOT IN (?outer,?inner,?top))
+    FILTER(IF(?length=1, true,
+      ?base NOT IN (?outer,?inner,?top,?parent) &&
+      EXISTS { GRAPH ?g { ?base a ?bt } FILTER(
+        (?bt IN (brep:CylindricalFace,brep:ConicalFace,brep:BSplineFace) && brepf:concentric(?outer,?base)) ||
+        (?bt=brep:ToroidalFace && EXISTS { GRAPH ?g {
+          ?base brep:orientation ?filletSense ; brep:hasSurface ?filletSurface .
+          ?filletSurface a brep:ToroidalSurface ;
+            brep:hasMajorRadius/brep:value ?filletMajor ;
+            brep:hasMinorRadius/brep:value ?filletMinor .
+          FILTER NOT EXISTS { ?filletSurface a brep:DegenerateToroidalSurface }
+        } FILTER(LCASE(STR(?filletSense)) IN ("false","0") &&
+                 xsd:double(?filletMinor)>0 &&
+                 xsd:double(?filletMajor)>xsd:double(?filletMinor) &&
+                 xsd:double(?filletMajor)<"INF"^^xsd:double) } &&
+          brepf:concentric(?outer,?base))) } &&
+      brepf:concentric(?outer,?seat)))
+    FILTER(IF(?length=3,
+      ?middle NOT IN (?outer,?inner,?top,?parent,?base) && ?first!=?joint &&
+      ((xsd:double(?jointX)-xsd:double(?firstX))*?dx + (xsd:double(?jointY)-xsd:double(?firstY))*?dy + (xsd:double(?jointZ)-xsd:double(?firstZ))*?dz) < 0 && ((xsd:double(?seatX)-xsd:double(?jointX))*?dx + (xsd:double(?seatY)-xsd:double(?jointY))*?dy + (xsd:double(?seatZ)-xsd:double(?jointZ))*?dz) < 0 &&
+      brepf:concentric(?outer,?middle) && brepf:concentric(?outer,?joint),
+      IF(?length=2, ((xsd:double(?seatX)-xsd:double(?firstX))*?dx + (xsd:double(?seatY)-xsd:double(?firstY))*?dy + (xsd:double(?seatZ)-xsd:double(?firstZ))*?dz) < 0, true)))
+    BIND(IF(?length=1,?outer,?base) AS ?last)
+    BIND(EXISTS { GRAPH ?g { ?parent a brep:PlanarFace } } AS ?planar)
+    FILTER(EXISTS { GRAPH ?g {
+      ?parent brep:hasBound ?bound . FILTER NOT EXISTS { ?parent brep:hasOuterBound ?bound }
+      ?bound brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?seat
+    } } || (?ss!=?se && (?planar || brepf:concave(?last,?parent))))
+    FILTER(!?planar || EXISTS { GRAPH ?g {
+      ?parent brep:orientation ?ps ; brep:hasSurface/brep:hasPlacement/brep:hasAxis ?pn .
+      ?pn brep:dx ?px ; brep:dy ?py ; brep:dz ?pz .
+    } FILTER(LCASE(STR(?ps)) IN ("true","1","false","0") &&
+        (xsd:double(?px)*?dx+xsd:double(?py)*?dy+xsd:double(?pz)*?dz)*IF(LCASE(STR(?ps)) IN ("true","1"),1,-1)>0) })
+    FILTER(?length!=1 || (?planar && brepf:orthogonal(?outer,?parent)))
+    FILTER NOT EXISTS {
+      GRAPH ?g {
+        ?last (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?deep .
+        ?deep brep:startVertex ?ds ; brep:endVertex ?de .
+        { ?deep brep:hasEdgeCurve ?dc } UNION { ?deep brep:hasEdgeCurve/brep:hasBasisCurve ?basis . ?basis brep:hasBasisCurve* ?dc }
+        ?dc a brep:Circle ; brep:hasRadius/brep:value ?dr ; brep:hasPlacement/brep:hasLocation ?dp .
+        ?dp brep:hasX/brep:value ?deepX ; brep:hasY/brep:value ?deepY ; brep:hasZ/brep:value ?deepZ .
+      }
+      FILTER(?deep!=?seat && ((xsd:double(?deepX)-xsd:double(?seatX))*?dx + (xsd:double(?deepY)-xsd:double(?seatY))*?dy + (xsd:double(?deepZ)-xsd:double(?seatZ))*?dz) < 0)
+      BIND(brepf:concentric(?outer,?deep) AS ?coaxial)
+      BIND(brepf:coplanar(?seat,?deep) AS ?samePlane)
+      FILTER(!BOUND(?coaxial) || (?coaxial && (!BOUND(?samePlane) || !?samePlane)))
+    }
+  } }
+  BIND(CONCAT(ENCODE_FOR_URI(STR(?g)), "|", ENCODE_FOR_URI(STR($this)), "|") AS ?scope)
+  BIND(IRI(CONCAT("urn:brep:uc3:face:", SHA256(CONCAT(?scope, ENCODE_FOR_URI(STR(?top)))))) AS ?tm)
+  BIND(IRI(CONCAT("urn:brep:uc3:face:", SHA256(CONCAT(?scope, ENCODE_FOR_URI(STR(?outer)))))) AS ?om)
+  BIND(IRI(CONCAT("urn:brep:uc3:face:", SHA256(CONCAT(?scope, ENCODE_FOR_URI(STR(?inner)))))) AS ?im)
+  BIND(IRI(CONCAT("urn:brep:uc3:rim:", SHA256(CONCAT(?scope, ENCODE_FOR_URI(STR(?oe)))))) AS ?lip)
+  BIND(IRI(CONCAT("urn:brep:uc3:rim:", SHA256(CONCAT(?scope, ENCODE_FOR_URI(STR(?ie)))))) AS ?bore)
+  BIND(IRI(CONCAT("urn:brep:uc3:tube:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?tm)), "|", ENCODE_FOR_URI(STR(?om)), "|", ENCODE_FOR_URI(STR(?im)), "|", ENCODE_FOR_URI(STR(?lip)), "|", ENCODE_FOR_URI(STR(?bore)))))) AS ?tube)
+  BIND(IRI(CONCAT(STR(?tube),"/path/",ENCODE_FOR_URI(STR(?parent)),"/",ENCODE_FOR_URI(STR(?first)),"/",STR(?length))) AS ?path)
+}
+""" .
+
+uc:SelectTubeMouths a sh:SPARQLRule ; sh:order 0 ; sh:prefixes uc:Prefixes ; sh:construct """
+CONSTRUCT { ?tube ix:selected true } WHERE {
+  FILTER NOT EXISTS { ?previous ix:graph $this ; ix:selected true }
+  { SELECT DISTINCT $this ?tube WHERE {
+      { SELECT $this ?tube ?outer ?inner ?oe ?ie WHERE {
+          ?tube ix:graph $this ; ix:shell ?shell ; ix:top ?top ; ix:outer ?outer ; ix:inner ?inner ; ix:outerRim ?oe ; ix:innerRim ?ie .
+          OPTIONAL { GRAPH $this { ?top brep:serializationID ?topId } }
+          OPTIONAL { GRAPH $this { ?outer brep:serializationID ?outerId } }
+          OPTIONAL { GRAPH $this { ?inner brep:serializationID ?innerId } }
+          OPTIONAL { GRAPH $this { ?oe brep:serializationID ?oeId } }
+          OPTIONAL { GRAPH $this { ?ie brep:serializationID ?ieId } }
+          OPTIONAL { GRAPH $this { ?shell brep:serializationID ?shellId } }
+        } ORDER BY ?topId ?outerId ?innerId ?oeId ?ieId ?shellId ?tube }
+      FILTER(brepf:concentric(?outer,?inner) && brepf:coplanar(?oe,?ie) &&
+             brepf:concentric(?outer,?oe) && brepf:concentric(?inner,?ie))
+    } LIMIT 10 }
+}
+""" .
+
+uc:DetectTubeFeature a sh:SPARQLRule ; sh:order 1 ; sh:prefixes uc:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?tube a uc:Tube ; uc:inGraph $this ; uc:inShell ?shell ;
+    uc:outerFace ?outer ; uc:innerFace ?inner ; uc:topFace ?top ;
+    uc:parentFace ?parentFace ; uc:lowerRim ?lowerRim ; uc:outerDiameterMm ?diameter .
+} WHERE {
+  ?tube ix:graph $this ; ix:selected true ; ix:shell ?shell ; ix:outer ?outer ;
+        ix:inner ?inner ; ix:top ?top ; ix:path ?path .
+  ?path ix:length ?length ; ix:parent ?parentFace ; ix:rim ?lowerRim .
+  FILTER NOT EXISTS { ?tube ix:path/ix:length ?longer . FILTER(?longer > ?length) }
+  GRAPH $this {
+    { ?lowerRim brep:hasEdgeCurve ?lowerCircle } UNION { ?lowerRim brep:hasEdgeCurve/brep:hasBasisCurve ?basis . ?basis brep:hasBasisCurve* ?lowerCircle }
+    ?lowerCircle a brep:Circle ; brep:hasRadius/brep:value ?lowerRadius .
+  }
+  BIND(2*xsd:double(?lowerRadius) AS ?diameter)
+}
+""" .

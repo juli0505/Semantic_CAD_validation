@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.example</groupId>
+        <artifactId>cad-validation-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>brepsparql</artifactId>
+    <packaging>jar</packaging>
+
+    <properties>
+        <native.output>${project.build.directory}/native</native.output>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.eclipse.rdf4j</groupId>
+            <artifactId>rdf4j-queryalgebra-evaluation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.rdf4j</groupId>
+            <artifactId>rdf4j-model</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.rdf4j</groupId>
+            <artifactId>rdf4j-repository-sail</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.rdf4j</groupId>
+            <artifactId>rdf4j-sail-memory</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.rdf4j</groupId>
+            <artifactId>rdf4j-rio-trig</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.rdf4j</groupId>
+            <artifactId>rdf4j-queryparser-sparql</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                Native JNI compilation via antrun.
+                Activated automatically when OCCT headers exist (see 'native' profile in parent).
+                Force-enable:  mvn compile -Dskip.native=false
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>compile-jni</id>
+                        <phase>compile</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <skip>${skip.native}</skip>
+                            <target>
+                                <mkdir dir="${native.output}"/>
+                                <exec executable="cmake" failonerror="true">
+                                    <arg value="-S"/><arg value="${project.basedir}"/>
+                                    <arg value="-B"/><arg value="${native.output}/build"/>
+                                    <arg value="-DCMAKE_BUILD_TYPE=Release"/>
+                                    <arg value="-DBUILD_TESTING=OFF"/>
+                                    <arg value="-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${native.output}"/>
+                                </exec>
+                                <exec executable="cmake" failonerror="true">
+                                    <arg value="--build"/><arg value="${native.output}/build"/>
+                                    <arg value="--parallel"/><arg value="2"/>
+                                </exec>
+                                <mkdir dir="${project.build.outputDirectory}/native"/>
+                                <copy todir="${project.build.outputDirectory}/native"><fileset dir="${native.output}" includes="*occ_wrapper.so,*occ_wrapper.dll,*occ_wrapper.dylib"/></copy>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration><argLine>-Djava.library.path=${native.output}</argLine></configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

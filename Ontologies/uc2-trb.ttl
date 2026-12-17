@@ -1,0 +1,30 @@
+@prefix uc2: <http://www.example.org/BrepPMIOnt/uc2#> .
+@prefix uc: <http://www.example.org/BrepPMIOnt/uc3#> .
+@prefix b: <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<http://www.example.org/BrepPMIOnt/uc2> a owl:Ontology ;
+    rdfs:label "UC2 thickness transitions of tailor rolled blanks"@en ;
+    rdfs:comment "Terms asserted by the UC2 rules. Context relations (uc:inGraph, uc:inShell, uc:boundingFace) come from the UC3 vocabulary."@en .
+
+uc2:ThicknessTransition a owl:Class ; rdfs:subClassOf b:Feature ;
+    rdfs:label "Thickness transition"@en ;
+    rdfs:comment "Two zones of different thickness. Each side shares a face or connects through one face, optionally with a fillet at each end."@en .
+uc2:OneSidedTransition a owl:Class ; rdfs:subClassOf uc2:ThicknessTransition ;
+    rdfs:comment "The zones share one face."@en .
+uc2:TwoSidedTransition a owl:Class ; rdfs:subClassOf uc2:ThicknessTransition ;
+    rdfs:comment "Both sides of the sheet change level: each side has its own ramp."@en .
+
+uc2:Zone a owl:Class ; rdfs:subClassOf b:Feature ;
+    rdfs:label "Wall zone"@en ;
+    rdfs:comment "A wall of the sheet: a face and its parallel opposite face with material in between."@en .
+
+uc2:hasZone a owl:ObjectProperty ; rdfs:domain uc2:ThicknessTransition ; rdfs:range uc2:Zone .
+uc2:zoneFace a owl:ObjectProperty ; rdfs:subPropertyOf uc:boundingFace ; rdfs:domain uc2:Zone ; rdfs:range b:Face .
+uc2:transitionFace a owl:ObjectProperty ; rdfs:subPropertyOf uc:boundingFace ; rdfs:domain uc2:ThicknessTransition ; rdfs:range b:Face ;
+    rdfs:comment "A face on a path between the two zones."@en .
+
+# IRIs returned by the standalone query to identify the failed check.
+uc2:MinimumThickness a owl:NamedIndividual ; rdfs:label "Minimum wall thickness"@en .
+uc2:MinimumChange a owl:NamedIndividual ; rdfs:label "Minimum change in wall thickness"@en .

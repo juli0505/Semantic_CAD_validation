@@ -1,0 +1,245 @@
+@prefix brep: <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix uc1: <http://www.example.org/BrepPMIOnt/uc1#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+uc1:Prefixes sh:declare
+    [ sh:prefix "brep" ; sh:namespace "http://www.example.org/BrepPMIOnt/brep#"^^xsd:anyURI ],
+    [ sh:prefix "ix" ; sh:namespace "urn:brep:uc1:index:"^^xsd:anyURI ],
+    [ sh:prefix "brepf" ; sh:namespace "http://www.example.org/brepf#"^^xsd:anyURI ],
+    [ sh:prefix "uc1" ; sh:namespace "http://www.example.org/BrepPMIOnt/uc1#"^^xsd:anyURI ],
+    [ sh:prefix "uc" ; sh:namespace "http://www.example.org/BrepPMIOnt/uc3#"^^xsd:anyURI ] .
+
+uc1:MarkingScan a sh:NodeShape ; sh:targetSubjectsOf brep:hasSerialization ;
+    sh:rule uc1:MeasurePlanarRims, uc1:SelectPlanarOuter, uc1:IndexBounds,
+            uc1:IndexRingSides, uc1:FindCharacterCandidates, uc1:FindCircularRims,
+            uc1:CheckReturningIslands, uc1:CheckCharacters, uc1:PropagatePlanarSense,
+            uc1:PublishCharacters, uc1:PublishMarkings .
+
+uc1:MeasurePlanarRims a sh:SPARQLRule ; sh:order -1 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT { ?bound ix:filledArea ?area . ?face ix:measureRims true . } WHERE {
+  { SELECT DISTINCT $this ?face ?bound ?loop WHERE {
+    GRAPH $this {
+      ?face a brep:PlanarFace ; brep:hasBound ?hole ; brep:hasOuterBound ?outer .
+      FILTER(?hole != ?outer)
+      ?face (brep:hasOuterBound|brep:hasBound) ?bound . ?bound brep:hasLoop ?loop .
+    }
+  } }
+  BIND(brepf:area(?loop) AS ?area)
+}
+""" .
+
+uc1:SelectPlanarOuter a sh:SPARQLRule ; sh:order -0.5 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT { ?face ix:planarOuter ?bound } WHERE {
+  { SELECT $this ?face (MAX(?area) AS ?largest) WHERE {
+      ?face ix:measureRims true .
+      GRAPH $this { ?face (brep:hasOuterBound|brep:hasBound) ?rim }
+      OPTIONAL { ?rim ix:filledArea ?area }
+    } GROUP BY $this ?face HAVING(COUNT(?rim)=COUNT(?area)) }
+  GRAPH $this { ?face (brep:hasOuterBound|brep:hasBound) ?bound }
+  ?bound ix:filledArea ?largest .
+  FILTER NOT EXISTS { GRAPH $this { ?face (brep:hasOuterBound|brep:hasBound) ?other }
+                      ?other ix:filledArea ?largest . FILTER(?other != ?bound) }
+}
+""" .
+
+uc1:IndexBounds a sh:SPARQLRule ; sh:order 0 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?ring ix:member ?member ; ix:inner ?inner ; ix:edge ?incidence ; ix:shell ?shell .
+  ?incidence ix:member ?member ; ix:sourceEdge ?edge . ?member ix:source ?face ; ix:graph $this .
+} WHERE {
+  GRAPH $this {
+    ?shell brep:hasFace ?face .
+    ?face brep:hasOuterBound ?outer .
+    ?face (brep:hasOuterBound|brep:hasBound) ?bound .
+    ?bound brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?edge .
+  }
+  OPTIONAL { ?face ix:planarOuter ?chosen }
+  BIND(IF(BOUND(?chosen), ?bound != ?chosen,
+       IF(EXISTS { ?face ix:measureRims true },?unknown,?bound != ?outer)) AS ?inner)
+  BIND(CONCAT(ENCODE_FOR_URI(STR($this)),"|",ENCODE_FOR_URI(STR(?shell)),"|") AS ?scope)
+  BIND(IRI(CONCAT("urn:brep:uc1:member:",SHA256(CONCAT(?scope,ENCODE_FOR_URI(STR(?face)))))) AS ?member)
+  BIND(IRI(CONCAT("urn:brep:uc1:edge:",SHA256(CONCAT(?scope,ENCODE_FOR_URI(STR(?edge)))))) AS ?incidence)
+  BIND(IRI(CONCAT("urn:brep:uc1:ring:",SHA256(CONCAT(STR(?member),"|",ENCODE_FOR_URI(STR(?bound)))))) AS ?ring)
+}
+""" .
+
+uc1:IndexRingSides a sh:SPARQLRule ; sh:order 1 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT { ?ring ix:side ?other ; ix:open ?open . } WHERE {
+  ?ring ix:shell ?shell ; ix:member ?own ; ix:edge ?edge . ?own ix:graph $this .
+  OPTIONAL { ?edge ix:member ?other . FILTER(?other != ?own) }
+  BIND(!BOUND(?other) || EXISTS { ?edge ix:member ?third . FILTER(?third != ?own && ?third != ?other) } AS ?open)
+}
+""" .
+
+uc1:FindCharacterCandidates a sh:SPARQLRule ; sh:order 2 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?candidate a ix:Candidate ; ix:outline ?outline ; ix:marked ?marked ; ix:cap ?cap ;
+             ix:side ?side ; ix:graph $this ; ix:shell ?shell .
+} WHERE {
+  { SELECT DISTINCT ?shell ?outline ?capRing ?markedNode ?capNode WHERE {
+      ?outline ix:shell ?shell ; ix:inner true ; ix:side ?witness ; ix:member ?markedNode . ?markedNode ix:graph $this .
+      ?capRing ix:inner false ; ix:side ?witness ; ix:member ?capNode .
+      FILTER(?markedNode != ?capNode)
+  } }
+  FILTER NOT EXISTS { ?outline ix:open true }
+  FILTER NOT EXISTS { ?capRing ix:open true }
+  FILTER NOT EXISTS { ?outline ix:edge ?edge . ?capRing ix:edge ?edge }
+  FILTER NOT EXISTS { ?outline ix:side ?s . FILTER NOT EXISTS { ?capRing ix:side ?s } }
+  FILTER NOT EXISTS { ?capRing ix:side ?s . FILTER NOT EXISTS { ?outline ix:side ?s } }
+  ?markedNode ix:source ?marked ; ix:graph $this . ?capNode ix:source ?cap .
+  FILTER NOT EXISTS {
+    ?outline ix:side ?wall . ?wall ix:source ?wallFace .
+    GRAPH $this { ?wallFace a brep:PlanarFace }
+    FILTER NOT EXISTS {
+      ?wallRing ix:member ?wall ; ix:edge ?topEdge, ?bottomEdge .
+      ?outline ix:edge ?topEdge . ?capRing ix:edge ?bottomEdge .
+    }
+  }
+  ?outline ix:side/ix:source ?side .
+  BIND(IRI(CONCAT("urn:brep:uc1:candidate:", SHA256(CONCAT(ENCODE_FOR_URI(STR(?outline)), "|", ENCODE_FOR_URI(STR(?cap)))))) AS ?candidate)
+}
+""" .
+
+uc1:FindCircularRims a sh:SPARQLRule ; sh:order 2.25 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT { ?rim ix:circular true } WHERE {
+  { SELECT $this ?rim WHERE {
+      ?candidate ix:graph $this ; ix:outline ?rim ; ix:marked ?carrier .
+      GRAPH $this { ?carrier a brep:PlanarFace }
+      ?rim ix:edge/ix:sourceEdge ?edge .
+      OPTIONAL {
+        GRAPH $this {
+          ?edge brep:hasEdgeCurve/brep:hasBasisCurve* ?circle .
+          ?circle a brep:Circle ; brep:hasPlacement/brep:hasLocation ?center .
+          ?center brep:hasX/brep:value ?x ; brep:hasY/brep:value ?y ; brep:hasZ/brep:value ?z .
+        }
+      }
+    } GROUP BY $this ?rim
+      HAVING(COUNT(DISTINCT ?edge)>1 && COUNT(?edge)=COUNT(?x) &&
+             MIN(?x)=MAX(?x) && MIN(?y)=MAX(?y) && MIN(?z)=MAX(?z))
+  }
+}
+""" .
+
+# A circular character encloses an island that returns to the carrier surface.
+uc1:CheckReturningIslands a sh:SPARQLRule ; sh:order 2.5 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT { ?parent ix:returnIsland ?confirmed ; ix:possibleIsland ?unresolved . }
+WHERE {
+  ?parent a ix:Candidate ; ix:marked ?carrier ; ix:cap ?floor ; ix:graph $this ; ix:shell ?shell .
+  ?island a ix:Candidate ; ix:marked ?floor ; ix:cap ?top ; ix:graph $this ; ix:shell ?shell .
+  GRAPH $this {
+    ?carrier brep:hasSurface ?s . ?top brep:hasSurface ?t .
+  }
+  BIND(EXISTS { GRAPH $this { ?carrier a brep:CylindricalFace . ?top a brep:CylindricalFace } } AS ?cylinders)
+  BIND(EXISTS { GRAPH $this { ?carrier a brep:PlanarFace . ?top a brep:PlanarFace } } AS ?planes)
+  OPTIONAL { GRAPH $this { ?s brep:hasRadius/brep:value ?r . ?t brep:hasRadius/brep:value ?q } }
+  BIND(EXISTS { GRAPH $this {
+    { ?carrier a brep:CylindricalFace . ?top a brep:ConicalFace ; brep:hasSurface/brep:hasSemiAngle/brep:value ?angle }
+    UNION
+    { ?top a brep:CylindricalFace . ?carrier a brep:ConicalFace ; brep:hasSurface/brep:hasSemiAngle/brep:value ?angle }
+    FILTER(ABS(?angle)>0)
+  } } AS ?coneCylinder)
+  BIND(COALESCE(IF(?s = ?t,1,IF(?coneCylinder,0,IF(?cylinders,
+       IF(BOUND(?r) && BOUND(?q),IF(?r = ?q && brepf:concentric(?carrier,?top),1,0),-1),
+       IF(?planes,IF(brepf:coplanar(?carrier,?top),1,0),-1)))),-1) AS ?state)
+  BIND(IF(?state = 1,?island,?none) AS ?confirmed)
+  BIND(IF(?state = -1,?island,?none) AS ?unresolved)
+}
+""" .
+
+uc1:CheckCharacters a sh:SPARQLRule ; sh:order 3 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT { ?candidate ix:eligible ?eligible ; ix:depth ?depth ; ix:offset ?offset ; ix:kind ?kind .
+  ?member ix:materialSign ?sign . } WHERE {
+  ?candidate a ix:Candidate ; ix:outline ?rim ; ix:marked ?marked ; ix:cap ?cap ; ix:graph $this ; ix:shell ?shell .
+  ?rim ix:member ?member .
+  BIND(EXISTS {
+    ?candidate ix:side ?only . GRAPH $this { ?only a brep:CylindricalFace }
+    FILTER NOT EXISTS { ?candidate ix:side ?other . FILTER(?other != ?only) }
+  } || EXISTS {
+    ?candidate ix:outline/ix:edge/ix:sourceEdge ?e .
+    GRAPH $this { ?e brep:startVertex ?v ; brep:endVertex ?v ; brep:hasEdgeCurve/brep:hasBasisCurve* ?curve . ?curve a brep:Circle }
+  } || EXISTS { ?rim ix:circular true } AS ?round)
+  BIND(EXISTS { ?candidate ix:returnIsland ?island } AS ?hasIsland)
+  BIND(EXISTS { ?other ix:outline ?rim ; ix:cap ?alternative .
+                FILTER(?alternative != ?cap) } AS ?ambiguous)
+  BIND((!?round || ?hasIsland) && !?ambiguous AS ?measure)
+  BIND(EXISTS { GRAPH $this { ?marked a brep:PlanarFace . ?cap a brep:PlanarFace } } AS ?planes)
+  BIND(IF(?measure && ?planes,brepf:offset(?marked,?cap),?none) AS ?offset)
+  BIND(IF(?measure,COALESCE(ABS(?offset),brepf:minDistance(?marked,?cap)),?none) AS ?depth)
+  BIND(?measure && BOUND(?depth) && ?depth <= 5.0 AS ?eligible)
+  BIND(IF(?eligible && ?hasIsland, EXISTS {
+    ?candidate ix:side ?wall . FILTER NOT EXISTS { ?candidate ix:side ?otherWall . FILTER(?otherWall != ?wall) }
+    GRAPH $this {
+      ?marked a brep:CylindricalFace . ?wall a brep:CylindricalFace . ?cap a brep:PlanarFace ;
+        brep:hasOuterBound/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?rimEdge .
+      ?rimEdge brep:startVertex ?v ; brep:endVertex ?v ; brep:hasEdgeCurve/brep:hasBasisCurve* ?circle . ?circle a brep:Circle .
+    }
+  },false) AS ?ringWall)
+  BIND(IF(?eligible, EXISTS { ?candidate ix:side ?s . FILTER(brepf:convex(?marked,?s) && brepf:concave(?s,?cap)) },false) AS ?cut)
+  BIND(IF(?eligible, EXISTS { ?candidate ix:side ?s . FILTER(brepf:concave(?marked,?s) && brepf:convex(?s,?cap)) },false) AS ?boss)
+  BIND(IF(?eligible && ?cut && !?boss, NOT EXISTS {
+    ?candidate ix:side ?s . FILTER(!COALESCE(brepf:convex(?marked,?s) && brepf:concave(?s,?cap), ?planes))
+  },false) AS ?engraved)
+  BIND(IF(?eligible && ?boss && !?cut, NOT EXISTS {
+    ?candidate ix:side ?s . FILTER(!COALESCE(brepf:concave(?marked,?s) && brepf:convex(?s,?cap), ?planes))
+  },false) AS ?raised)
+  BIND(IF(?ringWall && !?engraved && !?raised, EXISTS {
+    ?candidate ix:side ?s . GRAPH $this { ?s brep:orientation ?sense }
+    FILTER(LCASE(STR(?sense)) IN ("false","0") && brepf:concave(?s,?cap) &&
+           COALESCE(brepf:convex(?marked,?s),true) && !COALESCE(brepf:concave(?marked,?s),false))
+  },false) AS ?bore)
+  BIND(IF(?ringWall && !?engraved && !?raised, EXISTS {
+    ?candidate ix:side ?s . GRAPH $this { ?s brep:orientation ?sense }
+    FILTER(LCASE(STR(?sense)) IN ("true","1") && brepf:convex(?s,?cap) &&
+           COALESCE(brepf:concave(?marked,?s),true) && !COALESCE(brepf:convex(?marked,?s),false))
+  },false) AS ?post)
+  BIND(IF(?engraved || ?bore,uc1:EngravedCharacter,IF(?raised || ?post,uc1:EmbossedCharacter,?none)) AS ?kind)
+  BIND(IF(BOUND(?kind) && BOUND(?offset),IF((?kind=uc1:EngravedCharacter)=(?offset<0),1,-1),?none) AS ?sign)
+}
+""" .
+
+uc1:PropagatePlanarSense a sh:SPARQLRule ; sh:order 3.5 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT { ?c ix:kind ?kind } WHERE {
+  ?c ix:graph $this ; ix:eligible true ; ix:offset ?gap ; ix:outline/ix:member ?member .
+  FILTER NOT EXISTS { ?c ix:kind ?known }
+  ?member ix:materialSign ?sign .
+  FILTER NOT EXISTS { ?member ix:materialSign ?opposite . FILTER(?opposite != ?sign) }
+  BIND(IF(?gap * ?sign < 0, uc1:EngravedCharacter, uc1:EmbossedCharacter) AS ?kind)
+}
+""" .
+
+uc1:PublishCharacters a sh:SPARQLRule ; sh:order 4 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?character a uc1:MarkingContour, ?recognized, ?kind ; uc:inGraph $this ; uc:inShell ?shell ;
+             uc1:markedFace ?marked ; uc1:capFace ?cap ; uc1:sideFace ?side ; uc1:depth ?verifiedDepth .
+} WHERE {
+  ?candidate ix:eligible true ; ix:depth ?depth ; ix:marked ?marked ; ix:cap ?cap ; ix:side ?side ; ix:graph $this ; ix:shell ?shell .
+  OPTIONAL { ?candidate ix:kind ?kind }
+  FILTER(BOUND(?kind) || EXISTS { GRAPH $this { ?marked a brep:PlanarFace . ?cap a brep:PlanarFace } })
+  BIND(EXISTS { ?parent ix:eligible true ; ix:returnIsland ?candidate } AS ?island)
+  BIND(!?island && EXISTS { ?parent ix:eligible true ; ix:possibleIsland ?candidate } AS ?maybeIsland)
+  BIND(IF(BOUND(?kind),uc1:Character,?none) AS ?recognized)
+  BIND(IF(BOUND(?kind),?depth,?none) AS ?verifiedDepth)
+  BIND(IF(?island || ?maybeIsland,?none,IRI(CONCAT("urn:brep:uc1:character:", STRAFTER(STR(?candidate), "urn:brep:uc1:candidate:")))) AS ?character)
+}
+""" .
+
+uc1:PublishMarkings a sh:SPARQLRule ; sh:order 5 ; sh:prefixes uc1:Prefixes ; sh:construct """
+CONSTRUCT {
+  ?marking a uc1:MarkingCandidate, ?accepted ; uc:inGraph $this ; uc:inShell ?shell ;
+           uc1:markedSolid ?solid ; uc1:markedFace ?marked ; uc1:contourCount ?count ; uc1:hasContour ?contour ;
+           uc1:characterCount ?signed ; uc1:hasCharacter ?character ; uc:boundingFace ?marked .
+} WHERE {
+  { SELECT $this ?solid (COUNT(DISTINCT ?c) AS ?count) (COUNT(DISTINCT ?known) AS ?signed) WHERE {
+      ?c a uc1:MarkingContour ; uc:inGraph $this ; uc:inShell ?shell .
+      GRAPH $this { ?solid brep:hasShell ?shell }
+      OPTIONAL { ?c a uc1:Character . BIND(?c AS ?known) }
+    } GROUP BY $this ?solid }
+  FILTER(?count >= 8)
+  GRAPH $this { ?solid brep:hasShell ?shell }
+  ?contour a uc1:MarkingContour ; uc:inGraph $this ; uc:inShell ?shell ; uc1:markedFace ?marked .
+  BIND(IF(?signed >= 8,uc1:Marking,?none) AS ?accepted)
+  BIND(IF(?signed >= 8 && EXISTS { ?contour a uc1:Character },?contour,?none) AS ?character)
+  BIND(IRI(CONCAT("urn:brep:uc1:marking:", SHA256(CONCAT(ENCODE_FOR_URI(STR($this)), "|", ENCODE_FOR_URI(STR(?solid)))))) AS ?marking)
+}
+""" .

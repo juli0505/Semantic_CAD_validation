@@ -1,0 +1,10 @@
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix pmif: <http://www.example.org/pmif#> .
+
+pmif:ToleranceFunction a owl:Class ;
+    rdfs:comment "A SPARQL function on pmi:tolerance literals (u,l,n)."@en .
+pmif:upper a pmif:ToleranceFunction ;
+    rdfs:comment "Upper bound u of a pmi:tolerance literal (u,l,n) as xsd:double. Any other argument is an expression error."@en .
+pmif:lower a pmif:ToleranceFunction ;
+    rdfs:comment "Lower bound l of a pmi:tolerance literal (u,l,n) as xsd:double. Any other argument is an expression error."@en .

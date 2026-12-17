@@ -1,0 +1,24 @@
+@prefix uc: <http://www.example.org/BrepPMIOnt/uc3#> .
+@prefix b: <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://www.example.org/BrepPMIOnt/uc3> a owl:Ontology ;
+    rdfs:label "UC3 tube features"@en .
+
+uc:Tube a owl:Class ; rdfs:subClassOf b:Feature ; rdfs:label "Tube feature"@en .
+uc:boundingFace a owl:ObjectProperty ; rdfs:subPropertyOf b:hasTopologicalMember ;
+    rdfs:domain b:Feature ; rdfs:range b:Face .
+uc:outerFace a owl:ObjectProperty ; rdfs:subPropertyOf uc:boundingFace .
+uc:innerFace a owl:ObjectProperty ; rdfs:subPropertyOf uc:boundingFace .
+uc:topFace a owl:ObjectProperty ; rdfs:subPropertyOf uc:boundingFace .
+uc:parentFace a owl:ObjectProperty ; rdfs:domain uc:Tube ; rdfs:range b:Face ;
+    rdfs:comment "The receiving face used for the height measurement."@en .
+uc:lowerRim a owl:ObjectProperty ; rdfs:domain uc:Tube ; rdfs:range b:Edge ;
+    rdfs:comment "A circular edge or arc on the lower boundary of the upper outer face."@en .
+uc:outerDiameterMm a owl:DatatypeProperty ; rdfs:domain uc:Tube ; rdfs:range xsd:double ;
+    rdfs:comment "Nominal diameter of the lower boundary circle of the upper outer face, in the shared normalized millimetre frame."@en .
+# Other use cases also attach features to a shell and model graph.
+uc:inShell a owl:ObjectProperty ; rdfs:range b:Shell .
+uc:inGraph a owl:ObjectProperty .

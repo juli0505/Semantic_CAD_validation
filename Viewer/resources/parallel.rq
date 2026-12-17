@@ -1,0 +1,39 @@
+PREFIX brep: <http://www.example.org/BrepPMIOnt/brep#>
+PREFIX brepf: <http://www.example.org/brepf#>
+
+# Pick five faces from the first certified parallel family in STEP ID order.
+SELECT ?face (MAX(IF(?face = ?ref, 1, 0)) AS ?reference) (MIN(?gap) AS ?mm)
+WHERE {
+  {
+    SELECT DISTINCT ?ref ?id WHERE {
+      {
+        SELECT ?anchor ?first WHERE {
+          GRAPH <{{GRAPH}}> {
+            ?anchor a brep:Face ; brep:serializationID ?first .
+            ?other a brep:Face ; brep:serializationID ?next .
+          }
+          FILTER(?first < ?next && brepf:parallel(?anchor, ?other))
+        }
+        GROUP BY ?anchor ?first
+        HAVING (COUNT(DISTINCT ?other) >= 4)
+        ORDER BY ?first
+        LIMIT 1
+      }
+      GRAPH <{{GRAPH}}> {
+        ?ref a brep:Face ; brep:serializationID ?id .
+      }
+      FILTER(?ref = ?anchor || brepf:parallel(?anchor, ?ref))
+    }
+    ORDER BY ?id
+    LIMIT 5
+  }
+  # Include the references themselves and all parallel neighbours within 1 cm.
+  GRAPH <{{GRAPH}}> {
+    ?face a brep:Face .
+  }
+  FILTER(?face = ?ref || brepf:parallel(?ref, ?face))
+  BIND(IF(?face = ?ref, 0, brepf:minDistance(?ref, ?face)) AS ?gap)
+  FILTER(?gap <= 10)
+}
+GROUP BY ?face
+ORDER BY DESC(?reference) ?mm ?face

@@ -1,0 +1,43 @@
+@prefix uc1: <http://www.example.org/BrepPMIOnt/uc1#> .
+@prefix uc: <http://www.example.org/BrepPMIOnt/uc3#> .
+@prefix b: <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://www.example.org/BrepPMIOnt/uc1> a owl:Ontology ;
+    rdfs:label "UC1 material marking features"@en ;
+    rdfs:comment "Terms asserted by the UC1 rules. Scope and context relations (uc:inGraph, uc:inShell, uc:boundingFace) come from the UC3 vocabulary."@en .
+
+uc1:MarkingContour a owl:Class ; rdfs:subClassOf b:Feature ;
+    rdfs:comment "An outline on one carrier whose walls reach the same cap. A pocket can have the same outline. The contour alone does not establish a character or the material side."@en .
+uc1:Character a owl:Class ; rdfs:subClassOf uc1:MarkingContour ;
+    rdfs:label "Marking character"@en ;
+    rdfs:comment "An inner loop of the marked face whose side faces all reach one common cap face."@en .
+uc1:EngravedCharacter a owl:Class ; rdfs:subClassOf uc1:Character ;
+    rdfs:comment "Material is missing: convex outline edges, concave cap edges. The cap is the floor."@en .
+uc1:EmbossedCharacter a owl:Class ; rdfs:subClassOf uc1:Character ;
+    rdfs:comment "Material is added: concave outline edges, convex cap edges. The cap is the top."@en .
+
+uc1:MarkingCandidate a owl:Class ; rdfs:subClassOf b:Feature ;
+    rdfs:comment "At least eight distinct contour candidates on the faces of one solid."@en .
+uc1:Marking a owl:Class ; rdfs:subClassOf uc1:MarkingCandidate ;
+    rdfs:label "Material marking"@en ;
+    rdfs:comment "At least eight characters on one solid. Geometry alone does not identify the text."@en .
+
+uc1:markedSolid a owl:ObjectProperty ; rdfs:domain uc1:MarkingCandidate ; rdfs:range b:Solid .
+uc1:markedFace a owl:ObjectProperty ; rdfs:range b:Face ;
+    rdfs:comment "The face that carries the character or the marking."@en .
+uc1:capFace a owl:ObjectProperty ; rdfs:subPropertyOf uc:boundingFace ; rdfs:domain uc1:MarkingContour ; rdfs:range b:Face ;
+    rdfs:comment "The face that closes the character: the floor of an engraving or the top of an embossing."@en .
+uc1:sideFace a owl:ObjectProperty ; rdfs:subPropertyOf uc:boundingFace ; rdfs:domain uc1:MarkingContour ; rdfs:range b:Face .
+uc1:depth a owl:DatatypeProperty ; rdfs:domain uc1:Character ; rdfs:range xsd:double ;
+    rdfs:comment "Depth or height in millimetres when supplied."@en .
+uc1:hasCharacter a owl:ObjectProperty ; rdfs:domain uc1:Marking ; rdfs:range uc1:Character .
+uc1:hasContour a owl:ObjectProperty ; rdfs:domain uc1:MarkingCandidate ; rdfs:range uc1:MarkingContour .
+uc1:contourCount a owl:DatatypeProperty ; rdfs:domain uc1:MarkingCandidate ; rdfs:range xsd:integer .
+uc1:characterCount a owl:DatatypeProperty ; rdfs:domain uc1:MarkingCandidate ; rdfs:range xsd:integer .
+
+uc1:materialClass a owl:ObjectProperty .
+uc1:Plastic a owl:NamedIndividual .
+uc1:NonPlastic a owl:NamedIndividual .

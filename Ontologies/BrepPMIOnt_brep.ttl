@@ -1,0 +1,1116 @@
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix brep:  <http://www.example.org/BrepPMIOnt/brep#> .
+
+brep:supportLengthUncertaintyMm a owl:DatatypeProperty ;
+    rdfs:domain brep:Face ; rdfs:range xsd:decimal ;
+    rdfs:comment "Length uncertainty declared for the representation of the supporting surface, in millimetres."@en .
+
+# =============================================================================
+# BrepPMIOnt — B-Rep Core Ontology
+# =============================================================================
+# General-purpose ontology for Boundary Representation (B-Rep) solid models.
+# Naming is serialization-neutral (not STEP-specific) so the ontology applies
+# to STEP AP203/AP214/AP242, IGES, ACIS, OCC BREP, JT, and similar formats.
+#
+# STEP equivalences are annotated via skos:closeMatch for reference.
+# =============================================================================
+
+<http://www.example.org/BrepPMIOnt/brep>
+    a owl:Ontology ;
+    rdfs:label "BrepPMIOnt — B-Rep Core Ontology"@en ;
+    rdfs:comment "General-purpose boundary representation ontology for solid CAD models. Compatible with STEP AP242, OCC, IGES and other B-Rep serializations."@en ;
+    rdfs:comment "Example: a brep:Face can reference its brep:outerBound and the brep:Plane, brep:CylindricalSurface, or other brep:Surface that carries its geometry."@en ;
+    owl:versionInfo "1.0" .
+
+
+# =============================================================================
+# Top-level abstract classes
+# =============================================================================
+
+brep:BRepEntity
+    a owl:Class ;
+    rdfs:label "B-Rep Entity"@en ;
+    rdfs:comment "Root class for all B-Rep model entities."@en .
+
+brep:TopologicalEntity
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Topological Entity"@en ;
+    rdfs:comment "An entity that defines shape connectivity (shells, faces, edges, vertices)."@en .
+
+brep:GeometricEntity
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Geometric Entity"@en ;
+    rdfs:comment "An entity that defines geometric shape (surfaces, curves, points, vectors)."@en .
+
+
+# =============================================================================
+# Solid / Representation
+# =============================================================================
+
+brep:SolidRepresentation
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Solid Representation"@en ;
+    rdfs:comment "A named collection of solids that represents a part or product shape."@en ;
+    skos:closeMatch <urn:step:ADVANCED_BREP_SHAPE_REPRESENTATION> .
+
+brep:Serialization
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Serialization"@en ;
+    rdfs:comment "The serialized OCC BRep geometry payload for a Shell. Holds the geometry literal via brep:hasGeometry and serves as the named anchor for brep:inSerialization property chains."@en .
+
+brep:Solid
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Solid"@en ;
+    rdfs:comment "A closed volumetric body bounded by shells."@en ;
+    skos:closeMatch <urn:step:MANIFOLD_SOLID_BREP> .
+
+brep:SurfaceModel
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Surface Model"@en ;
+    rdfs:comment "A collection of shells forming a surface-based (non-solid) model."@en ;
+    skos:closeMatch <urn:step:SHELL_BASED_SURFACE_MODEL> .
+
+brep:SurfaceRepresentation
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Surface Representation"@en ;
+    skos:closeMatch <urn:step:MANIFOLD_SURFACE_SHAPE_REPRESENTATION> .
+
+
+# =============================================================================
+# Topology — Shell, Face, Bound, Loop, Edge, Vertex
+# =============================================================================
+
+brep:Shell
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Shell"@en .
+
+brep:ClosedShell
+    a owl:Class ;
+    rdfs:subClassOf brep:Shell ;
+    rdfs:label "Closed Shell"@en ;
+    skos:closeMatch <urn:step:CLOSED_SHELL> .
+
+brep:ShellOccurrence
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Oriented use of a shell"@en ;
+    skos:closeMatch <urn:step:ORIENTED_CLOSED_SHELL> .
+
+brep:OpenShell
+    a owl:Class ;
+    rdfs:subClassOf brep:Shell ;
+    rdfs:label "Open Shell"@en ;
+    skos:closeMatch <urn:step:OPEN_SHELL> .
+
+brep:Face
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Face"@en ;
+    rdfs:comment "A bounded region of a surface, delimited by one or more face bounds."@en ;
+    skos:closeMatch <urn:step:ADVANCED_FACE> .
+
+brep:FaceBound
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Face Bound"@en ;
+    rdfs:comment "A loop that bounds a face. The outer bound encloses the face interior; inner bounds define holes."@en ;
+    skos:closeMatch <urn:step:FACE_BOUND>, <urn:step:FACE_OUTER_BOUND> .
+
+brep:Loop
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Loop"@en ;
+    rdfs:comment "A closed sequence of oriented edges (edge loop) or a single vertex (vertex loop) bounding a face."@en ;
+    skos:closeMatch <urn:step:EDGE_LOOP>, <urn:step:VERTEX_LOOP> .
+
+brep:OrientedEdge
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Oriented Edge"@en ;
+    rdfs:comment "A directed use of an edge with an explicit traversal orientation."@en ;
+    skos:closeMatch <urn:step:ORIENTED_EDGE> .
+
+brep:Edge
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Edge"@en ;
+    rdfs:comment "A topological edge defined by a start vertex, an end vertex, and an underlying curve."@en ;
+    skos:closeMatch <urn:step:EDGE_CURVE> .
+
+brep:Vertex
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Vertex"@en ;
+    rdfs:comment "A topological point defined by an underlying geometric point."@en ;
+    skos:closeMatch <urn:step:VERTEX_POINT> .
+
+
+# =============================================================================
+# Geometry — Surfaces
+# =============================================================================
+
+brep:Surface
+    a owl:Class ;
+    rdfs:subClassOf brep:GeometricEntity ;
+    rdfs:label "Surface"@en ;
+    rdfs:comment "Abstract base class for all surface geometries."@en .
+
+brep:SurfaceOfLinearExtrusion
+    a owl:Class ;
+    rdfs:subClassOf brep:Surface ;
+    rdfs:label "Surface of linear extrusion"@en ;
+    rdfs:comment "Surface swept by translating a generating curve along a fixed direction. The face bounds determine the retained portion."@en ;
+    skos:closeMatch <urn:step:SURFACE_OF_LINEAR_EXTRUSION> .
+
+brep:SurfaceOfRevolution
+    a owl:Class ;
+    rdfs:subClassOf brep:Surface ;
+    rdfs:label "Surface of revolution"@en ;
+    rdfs:comment "Rotates the swept curve about the oriented axis. U is the signed rotation in radians. V is the parameter of the generating curve."@en ;
+    skos:closeMatch <urn:step:SURFACE_OF_REVOLUTION> .
+
+brep:Axis1Placement
+    a owl:Class ;
+    rdfs:subClassOf brep:Placement ;
+    rdfs:label "Oriented axis placement"@en ;
+    skos:closeMatch <urn:step:AXIS1_PLACEMENT> .
+
+brep:revolutionAxis
+    a owl:ObjectProperty ;
+    rdfs:domain brep:SurfaceOfRevolution ;
+    rdfs:range brep:Axis1Placement ;
+    rdfs:label "axis of revolution"@en .
+
+brep:sweptCurve
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Surface ;
+    rdfs:range brep:Curve ;
+    rdfs:label "swept curve"@en .
+
+brep:extrusionVector
+    a owl:ObjectProperty ;
+    rdfs:domain brep:SurfaceOfLinearExtrusion ;
+    rdfs:range brep:Vector ;
+    rdfs:label "extrusion vector"@en .
+
+brep:Plane
+    a owl:Class ;
+    rdfs:subClassOf brep:Surface ;
+    rdfs:label "Plane"@en ;
+    rdfs:comment "An infinite flat surface defined by a placement (origin + normal)."@en ;
+    skos:closeMatch <urn:step:PLANE> .
+
+brep:CylindricalSurface
+    a owl:Class ;
+    rdfs:subClassOf brep:Surface ;
+    rdfs:label "Cylindrical Surface"@en ;
+    rdfs:comment "A right-circular cylindrical surface defined by a placement and a radius."@en ;
+    skos:closeMatch <urn:step:CYLINDRICAL_SURFACE> .
+
+brep:ConicalSurface
+    a owl:Class ;
+    rdfs:subClassOf brep:Surface ;
+    rdfs:label "Conical Surface"@en ;
+    rdfs:comment "A right-circular conical surface defined by a placement, a radius at the base, and a semi-angle."@en ;
+    skos:closeMatch <urn:step:CONICAL_SURFACE> .
+
+brep:SphericalSurface
+    a owl:Class ;
+    rdfs:subClassOf brep:Surface ;
+    rdfs:label "Spherical Surface"@en ;
+    rdfs:comment "A sphere defined by a placement and a radius."@en ;
+    skos:closeMatch <urn:step:SPHERICAL_SURFACE> .
+
+brep:ToroidalSurface
+    a owl:Class ;
+    rdfs:subClassOf brep:Surface ;
+    rdfs:label "Toroidal Surface"@en ;
+    rdfs:comment "A torus defined by a placement, a major radius, and a minor radius."@en ;
+    skos:closeMatch <urn:step:TOROIDAL_SURFACE> .
+
+brep:DegenerateToroidalSurface
+    a owl:Class ;
+    rdfs:subClassOf brep:ToroidalSurface ;
+    rdfs:label "Degenerate Toroidal Surface"@en ;
+    rdfs:comment "The selected outer or inner portion of a spindle torus, with major radius smaller than minor radius. selectOuter preserves the restricted parameter domain and the inner portion normal convention."@en ;
+    skos:closeMatch <urn:step:DEGENERATE_TOROIDAL_SURFACE> .
+
+brep:BSplineSurface
+    a owl:Class ;
+    rdfs:subClassOf brep:Surface ;
+    rdfs:label "B-Spline Surface"@en ;
+    rdfs:comment "A NURBS/B-spline parametric surface defined by a control net, knot vectors, and optional weights."@en ;
+    skos:closeMatch <urn:step:B_SPLINE_SURFACE_WITH_KNOTS> .
+
+
+# =============================================================================
+# Geometry — Curves
+# =============================================================================
+
+brep:Curve
+    a owl:Class ;
+    rdfs:subClassOf brep:GeometricEntity ;
+    rdfs:label "Curve"@en ;
+    rdfs:comment "Abstract base class for all curve geometries."@en .
+
+brep:Line
+    a owl:Class ;
+    rdfs:subClassOf brep:Curve ;
+    rdfs:label "Line"@en ;
+    rdfs:comment "An infinite straight line defined by a point and a direction vector."@en ;
+    skos:closeMatch <urn:step:LINE> .
+
+brep:Circle
+    a owl:Class ;
+    rdfs:subClassOf brep:Curve ;
+    rdfs:label "Circle"@en ;
+    rdfs:comment "A full circle defined by a placement (centre + normal) and a radius."@en ;
+    skos:closeMatch <urn:step:CIRCLE> .
+
+brep:ClosedCircle
+    a owl:Class ;
+    rdfs:subClassOf brep:Circle ;
+    rdfs:label "Closed Circle"@en ;
+    rdfs:comment "A Circle geometry forming a complete 360° arc, detected by two criteria: (a) a single EDGE_CURVE whose start vertex equals its end vertex (NX-style), or (b) two EDGE_CURVEs sharing both endpoint vertices (CATIA-style two-half-face representation)."@en .
+
+brep:Ellipse
+    a owl:Class ;
+    rdfs:subClassOf brep:Curve ;
+    rdfs:label "Ellipse"@en ;
+    rdfs:comment "A full ellipse defined by a placement, semi-axis 1 (major), and semi-axis 2 (minor)."@en ;
+    skos:closeMatch <urn:step:ELLIPSE> .
+
+brep:TrimmedCurve
+    a owl:Class ;
+    rdfs:subClassOf brep:Curve ;
+    rdfs:label "Trimmed Curve"@en ;
+    rdfs:comment "A bounded arc of an underlying curve between two parametric trim points."@en ;
+    skos:closeMatch <urn:step:TRIMMED_CURVE> .
+
+brep:BSplineCurve
+    a owl:Class ;
+    rdfs:subClassOf brep:Curve ;
+    rdfs:label "B-Spline Curve"@en ;
+    rdfs:comment "A NURBS/B-spline parametric curve defined by control points, knots, and optional weights."@en ;
+    skos:closeMatch <urn:step:B_SPLINE_CURVE_WITH_KNOTS> .
+
+brep:CompositeCurve
+    a owl:Class ;
+    rdfs:subClassOf brep:Curve ;
+    rdfs:label "Composite Curve"@en ;
+    skos:closeMatch <urn:step:COMPOSITE_CURVE> .
+
+brep:CompositeCurveSegment
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Composite Curve Segment"@en ;
+    skos:closeMatch <urn:step:COMPOSITE_CURVE_SEGMENT> .
+
+
+# =============================================================================
+# Geometry — Primitives
+# =============================================================================
+
+brep:Point
+    a owl:Class ;
+    rdfs:subClassOf brep:GeometricEntity ;
+    rdfs:label "Point"@en ;
+    rdfs:comment "A 3-D Cartesian point with x, y, z coordinates."@en ;
+    skos:closeMatch <urn:step:CARTESIAN_POINT> .
+
+brep:Direction
+    a owl:Class ;
+    rdfs:subClassOf brep:GeometricEntity ;
+    rdfs:label "Direction"@en ;
+    rdfs:comment "A unit direction vector in 3-D space given by x, y, z components."@en ;
+    skos:closeMatch <urn:step:DIRECTION> .
+
+brep:Vector
+    a owl:Class ;
+    rdfs:subClassOf brep:GeometricEntity ;
+    rdfs:label "Vector"@en ;
+    rdfs:comment "A scaled direction: a unit direction plus a scalar magnitude."@en ;
+    skos:closeMatch <urn:step:VECTOR> .
+
+brep:Placement
+    a owl:Class ;
+    rdfs:subClassOf brep:GeometricEntity ;
+    rdfs:label "Placement"@en ;
+    rdfs:comment "A geometric placement with an origin. An oriented axis needs its direction; a full 3-D frame can also specify a reference direction."@en ;
+    skos:closeMatch <urn:step:AXIS2_PLACEMENT_3D> .
+
+brep:MeasureValue
+    a owl:Class ;
+    rdfs:subClassOf brep:GeometricEntity ;
+    rdfs:label "Measure Value"@en ;
+    rdfs:comment "A scalar measurement with an associated unit (e.g. length, angle)."@en ;
+    skos:closeMatch <urn:step:MEASURE_WITH_UNIT>, <urn:step:LENGTH_MEASURE_WITH_UNIT> .
+
+brep:RadiusValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Radius value"@en .
+
+brep:AngleValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Angle value"@en .
+
+brep:SemiAxisValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Semi-axis value"@en .
+
+brep:TrimParamValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Trim parameter value"@en .
+
+brep:XCoordinateValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "X coordinate value"@en .
+
+brep:YCoordinateValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Y coordinate value"@en .
+
+brep:ZCoordinateValue
+    a owl:Class ;
+    rdfs:subClassOf brep:MeasureValue ;
+    rdfs:label "Z coordinate value"@en .
+
+
+# =============================================================================
+# Object properties — Topology
+# =============================================================================
+
+brep:hasSolid
+    a owl:ObjectProperty ;
+    rdfs:domain brep:SolidRepresentation ;
+    rdfs:range  brep:Solid ;
+    rdfs:label  "has solid"@en .
+
+brep:hasSurfaceModel
+    a owl:ObjectProperty ;
+    rdfs:domain brep:SurfaceRepresentation ;
+    rdfs:range  brep:SurfaceModel ;
+    rdfs:label  "has surface model"@en .
+
+brep:hasSegment
+    a owl:ObjectProperty ;
+    rdfs:domain brep:CompositeCurve ;
+    rdfs:range  brep:CompositeCurveSegment ;
+    rdfs:label  "has segment"@en .
+
+brep:segmentCurve
+    a owl:ObjectProperty ;
+    rdfs:domain brep:CompositeCurveSegment ;
+    rdfs:range  brep:Curve ;
+    rdfs:label  "segment curve"@en .
+
+brep:hasShell
+    a owl:ObjectProperty ;
+    rdfs:domain [ owl:unionOf (brep:Solid brep:SurfaceModel) ] ;
+    rdfs:range  brep:Shell ;
+    rdfs:label  "has shell"@en .
+
+brep:hasOuterShell
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf brep:hasShell ;
+    rdfs:domain brep:Solid ;
+    rdfs:range brep:ClosedShell ;
+    rdfs:label "has exterior shell"@en .
+
+brep:hasVoidShellOccurrence
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Solid ;
+    rdfs:range brep:ShellOccurrence ;
+    rdfs:label "has oriented cavity boundary"@en .
+
+brep:shellElement
+    a owl:ObjectProperty ;
+    rdfs:domain brep:ShellOccurrence ;
+    rdfs:range brep:ClosedShell ;
+    rdfs:label "uses closed shell"@en .
+
+brep:materialDefinitionComplete
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Solid ;
+    rdfs:range xsd:boolean ;
+    rdfs:comment "False when the source adapter could not resolve all shell roles or references. Geometric checks are separate."@en .
+
+brep:hasFace
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Shell ;
+    rdfs:range  brep:Face ;
+    rdfs:label  "has face"@en .
+
+brep:hasHole
+    a owl:ObjectProperty ;
+    rdfs:domain brep:ClosedShell ;
+    rdfs:range  brep:ClosedCylindricalFace ;
+    rdfs:label  "has hole"@en ;
+    rdfs:comment "Links a ClosedShell to a ClosedCylindricalFace (logical hole entity) that belongs to it."@en .
+
+brep:cylindricalPart1
+    a owl:ObjectProperty ;
+    rdfs:domain brep:ClosedCylindricalFace ;
+    rdfs:range  brep:CylindricalFace ;
+    rdfs:label  "cylindrical part 1"@en ;
+    rdfs:comment "First (or only) constituent ADVANCED_FACE of this logical hole. Always present."@en .
+
+brep:cylindricalPart2
+    a owl:ObjectProperty ;
+    rdfs:domain brep:ClosedCylindricalFace ;
+    rdfs:range  brep:CylindricalFace ;
+    rdfs:label  "cylindrical part 2"@en ;
+    rdfs:comment "Second constituent ADVANCED_FACE (CATIA two-half-face export). Equals cylindricalPart1 for NX single-face holes."@en .
+
+brep:hasSerialization
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Shell ;
+    rdfs:range  brep:Serialization ;
+    rdfs:label  "has serialization"@en ;
+    rdfs:comment "Links a Shell to its Serialization individual that carries the OCC BRep geometry literal."@en .
+
+brep:inShell
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Face ;
+    rdfs:range  brep:Shell ;
+    rdfs:label  "in shell"@en ;
+    rdfs:comment "Upward link from a Face to the Shell that contains it. Asserted per-face by the converter."@en .
+
+brep:inSolid
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Shell ;
+    rdfs:range  brep:Solid ;
+    rdfs:label  "in solid"@en ;
+    rdfs:comment "Upward link from a Shell to the Solid that contains it. Asserted per-shell by the converter."@en .
+
+brep:inFace
+    a owl:ObjectProperty ;
+    rdfs:domain brep:FaceBound ;
+    rdfs:range  brep:Face ;
+    rdfs:label  "in face"@en ;
+    rdfs:comment "Upward link from a FaceBound to the Face that contains it. Asserted per-bound by the converter."@en .
+
+brep:inBound
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Loop ;
+    rdfs:range  brep:FaceBound ;
+    rdfs:label  "in bound"@en ;
+    rdfs:comment "Upward link from a Loop to the FaceBound that contains it. Asserted per-loop by the converter."@en .
+
+brep:inLoop
+    a owl:ObjectProperty ;
+    rdfs:domain brep:OrientedEdge ;
+    rdfs:range  brep:Loop ;
+    rdfs:label  "in loop"@en ;
+    rdfs:comment "Upward link from an OrientedEdge to the Loop that contains it. Asserted per-oriented-edge by the converter."@en .
+
+brep:inOrientedEdge
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Edge ;
+    rdfs:range  brep:OrientedEdge ;
+    rdfs:label  "in oriented edge"@en ;
+    rdfs:comment "Upward link from an Edge to an OrientedEdge that refers to it. Asserted per-oriented-edge by the converter."@en .
+
+brep:inEdge
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Vertex ;
+    rdfs:range  brep:Edge ;
+    rdfs:label  "in edge"@en ;
+    rdfs:comment "Upward link from a Vertex to an Edge that references it. Asserted per-edge by the converter."@en .
+
+brep:inSerialization
+    a owl:ObjectProperty ;
+    rdfs:range  brep:Serialization ;
+    rdfs:label  "in serialization"@en ;
+    rdfs:comment "Links any topological element to the Serialization of its containing Shell. Asserted for Shell (via hasSerialization subProperty); inferred by ELK chains for Face, FaceBound, Loop, OrientedEdge, Edge, Vertex."@en .
+
+brep:hasOuterBound
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Face ;
+    rdfs:range  brep:FaceBound ;
+    rdfs:label  "has outer bound"@en ;
+    rdfs:comment "The single outer (exterior) bound of this face."@en .
+
+brep:hasBound
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Face ;
+    rdfs:range  brep:FaceBound ;
+    rdfs:label  "has bound"@en ;
+    rdfs:comment "An inner (hole) bound of this face."@en .
+
+brep:hasLoop
+    a owl:ObjectProperty ;
+    rdfs:domain brep:FaceBound ;
+    rdfs:range  brep:Loop ;
+    rdfs:label  "has loop"@en .
+
+brep:hasOrientedEdge
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Loop ;
+    rdfs:range  brep:OrientedEdge ;
+    rdfs:label  "has oriented edge"@en .
+
+brep:refersToEdge
+    a owl:ObjectProperty ;
+    rdfs:domain brep:OrientedEdge ;
+    rdfs:range  brep:Edge ;
+    rdfs:label  "refers to edge"@en .
+
+brep:startVertex
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Edge ;
+    rdfs:range  brep:Vertex ;
+    rdfs:label  "start vertex"@en .
+
+brep:endVertex
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Edge ;
+    rdfs:range  brep:Vertex ;
+    rdfs:label  "end vertex"@en .
+
+
+# =============================================================================
+# Object properties — Geometry links
+# =============================================================================
+
+brep:hasSurface
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Face ;
+    rdfs:range  brep:Surface ;
+    rdfs:label  "has surface"@en .
+
+brep:hasEdgeCurve
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Edge ;
+    rdfs:range  brep:Curve ;
+    rdfs:label  "has edge curve"@en .
+
+brep:vertexClosure
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Edge ;
+    rdfs:label  "vertex closure"@en ;
+    rdfs:comment "Present (pointing to brep:ClosedVertex) when the edge's start vertex equals its end vertex, indicating a full-circle closed traversal."@en .
+
+brep:ClosedVertex
+    a owl:NamedIndividual ;
+    rdfs:label  "Closed vertex"@en ;
+    rdfs:comment "Sentinel individual: asserted as the object of brep:vertexClosure when an EdgeCurve has the same start and end vertex (sv == ev)."@en .
+
+brep:hasVertexPoint
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Vertex ;
+    rdfs:range  brep:Point ;
+    rdfs:label  "has vertex point"@en .
+
+brep:hasPlacement
+    a owl:ObjectProperty ;
+    rdfs:range  brep:Placement ;
+    rdfs:label  "has placement"@en ;
+    rdfs:comment "Associates a geometric entity with its local coordinate placement."@en .
+
+brep:hasLocation
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Placement ;
+    rdfs:range  brep:Point ;
+    rdfs:label  "has location"@en .
+
+brep:hasAxis
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Placement ;
+    rdfs:range  brep:Direction ;
+    rdfs:label  "has axis"@en .
+
+brep:hasRefDirection
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Placement ;
+    rdfs:range  brep:Direction ;
+    rdfs:label  "has reference direction"@en .
+
+brep:hasBasisCurve
+    a owl:ObjectProperty ;
+    rdfs:domain brep:TrimmedCurve ;
+    rdfs:range  brep:Curve ;
+    rdfs:label  "has basis curve"@en .
+
+brep:hasDirection
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Vector ;
+    rdfs:range  brep:Direction ;
+    rdfs:label  "has direction"@en .
+
+brep:hasOriginPoint
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Line ;
+    rdfs:range  brep:Point ;
+    rdfs:label  "has origin point"@en .
+
+brep:hasLineVector
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Line ;
+    rdfs:range  brep:Vector ;
+    rdfs:label  "has line vector"@en .
+
+brep:hasPole
+    a owl:ObjectProperty ;
+    rdfs:domain [ owl:unionOf (brep:BSplineCurve brep:BSplineSurface) ] ;
+    rdfs:range  brep:Point ;
+    rdfs:label  "has pole"@en ;
+    rdfs:comment "A control point of a B-spline curve or surface."@en .
+
+# --- Measure-value links (radius, semi-angle, trim params) ---
+
+brep:hasRadius
+    a owl:ObjectProperty ;
+    rdfs:domain brep:BRepEntity ;
+    rdfs:range  brep:RadiusValue ;
+    rdfs:label  "has radius"@en ;
+    rdfs:comment "Radius of a circular, cylindrical, spherical, or conical entity. Also used as a one-hop shortcut from classified faces or edges to the underlying geometry radius."@en .
+
+brep:hasSemiAngle
+    a owl:ObjectProperty ;
+    rdfs:domain brep:ConicalSurface ;
+    rdfs:range  brep:AngleValue ;
+    rdfs:label  "has semi-angle"@en .
+
+brep:hasMajorRadius
+    a owl:ObjectProperty ;
+    rdfs:domain brep:ToroidalSurface ;
+    rdfs:range  brep:RadiusValue ;
+    rdfs:label  "has major radius"@en .
+
+brep:hasMinorRadius
+    a owl:ObjectProperty ;
+    rdfs:domain brep:ToroidalSurface ;
+    rdfs:range  brep:RadiusValue ;
+    rdfs:label  "has minor radius"@en .
+
+brep:selectOuter
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:DegenerateToroidalSurface ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "select outer portion"@en ;
+    rdfs:comment "True selects the outer portion of the spindle torus; false selects its inner portion, with the corresponding restricted domain and reversed torus normal convention."@en .
+
+brep:hasSemiAxis1
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Ellipse ;
+    rdfs:range  brep:SemiAxisValue ;
+    rdfs:label  "has semi-axis 1"@en .
+
+brep:hasSemiAxis2
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Ellipse ;
+    rdfs:range  brep:SemiAxisValue ;
+    rdfs:label  "has semi-axis 2"@en .
+
+brep:hasTrimParam1
+    a owl:ObjectProperty ;
+    rdfs:domain brep:TrimmedCurve ;
+    rdfs:range  brep:TrimParamValue ;
+    rdfs:label  "has trim parameter 1"@en .
+
+brep:hasTrimParam2
+    a owl:ObjectProperty ;
+    rdfs:domain brep:TrimmedCurve ;
+    rdfs:range  brep:TrimParamValue ;
+    rdfs:label  "has trim parameter 2"@en .
+
+brep:hasX
+    a owl:ObjectProperty ;
+    rdfs:domain [ owl:unionOf (brep:Point brep:Direction) ] ;
+    rdfs:range  brep:XCoordinateValue ;
+    rdfs:label  "has X"@en .
+
+brep:hasY
+    a owl:ObjectProperty ;
+    rdfs:domain [ owl:unionOf (brep:Point brep:Direction) ] ;
+    rdfs:range  brep:YCoordinateValue ;
+    rdfs:label  "has Y"@en .
+
+brep:hasZ
+    a owl:ObjectProperty ;
+    rdfs:domain [ owl:unionOf (brep:Point brep:Direction) ] ;
+    rdfs:range  brep:ZCoordinateValue ;
+    rdfs:label  "has Z"@en .
+
+
+# =============================================================================
+# Datatype properties — Coordinates & measurements
+# =============================================================================
+
+# Direction ratios emitted by both producers and read by the geometry kernel.
+brep:dx a owl:DatatypeProperty ; rdfs:domain brep:Direction ; rdfs:range xsd:double ;
+    rdfs:label "X direction ratio"@en .
+brep:dy a owl:DatatypeProperty ; rdfs:domain brep:Direction ; rdfs:range xsd:double ;
+    rdfs:label "Y direction ratio"@en .
+brep:dz a owl:DatatypeProperty ; rdfs:domain brep:Direction ; rdfs:range xsd:double ;
+    rdfs:label "Z direction ratio"@en .
+
+brep:magnitude
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Vector ;
+    rdfs:range  xsd:double ;
+    rdfs:label  "magnitude"@en .
+
+brep:value
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:MeasureValue ;
+    rdfs:range  xsd:double ;
+    rdfs:label  "value"@en ;
+    rdfs:comment "Numeric payload carried by every brep:MeasureValue instance (RadiusValue, AngleValue, X/Y/ZCoordinateValue, SemiAxisValue, TrimParamValue). Semantic role is discriminated by the value node's rdf:type — the reification is required because OWL 2 EL property chains cannot terminate on a datatype property."@en .
+
+
+# =============================================================================
+# Datatype properties — Topology flags
+# =============================================================================
+
+brep:serializationID
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:integer ;
+    rdfs:label  "serialization ID"@en ;
+    rdfs:comment "The numeric identifier assigned to this entity in its source serialization format (e.g. STEP entity #N). Populated by the converter; enables lookup of any entity by its original format ID."@en .
+
+brep:isClosed
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Shell ;
+    rdfs:range  xsd:boolean ;
+    rdfs:label  "is closed"@en ;
+    rdfs:comment "True for a closed shell bounding a solid; false for an open shell."@en .
+
+brep:isOuter
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:FaceBound ;
+    rdfs:range  xsd:boolean ;
+    rdfs:label  "is outer"@en ;
+    rdfs:comment "True if this is the outer (exterior) bound of its face."@en .
+
+brep:orientation
+    a owl:DatatypeProperty ;
+    rdfs:domain [ owl:unionOf (brep:Face brep:FaceBound brep:Edge brep:OrientedEdge brep:ShellOccurrence) ] ;
+    rdfs:range  xsd:boolean ;
+    rdfs:label  "orientation"@en ;
+    rdfs:comment "True = same sense as underlying geometry; false = opposite sense."@en .
+
+brep:edgeOrder
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Loop ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "edge order"@en ;
+    rdfs:comment "Ordered list of oriented edge references in this loop."@en .
+
+brep:hasGeometry
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Serialization ;
+    rdfs:range brep:BrepLiteral ;
+    rdfs:label "has geometry"@en ;
+    rdfs:comment "A versioned source-neutral ontology dataset literal. Consumed lazily by the shared OCCT reconstruction during a SPARQL evaluation; contains no native pointers."@en .
+
+brep:BrepLiteral a rdfs:Datatype ;
+    rdfs:label "B-Rep literal"@en ;
+    rdfs:comment "Profile ontology-brep-geometry-2: JSON envelope of a gzip/base64 TriG dataset with ontology IRIs, model graph and exact canonical definitions. Discarded identifiers are not runtime aliases."@en .
+brep:GeometryDataset a owl:Class .
+brep:geometryProfile a owl:DatatypeProperty .
+brep:modelGraph a owl:DatatypeProperty .
+brep:geometryEncoding a owl:DatatypeProperty .
+brep:geometryDataset a owl:DatatypeProperty .
+brep:sourceIdentifiers a owl:DatatypeProperty .
+
+
+# =============================================================================
+# Datatype properties — B-spline
+# =============================================================================
+
+brep:degree
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineCurve ;
+    rdfs:range  xsd:integer ;
+    rdfs:label  "degree"@en .
+
+brep:uDegree
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:integer ;
+    rdfs:label  "u-degree"@en .
+
+brep:vDegree
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:integer ;
+    rdfs:label  "v-degree"@en .
+
+brep:knotMultiplicities
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "knot multiplicities"@en .
+
+brep:knotValues
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "knot values"@en .
+
+brep:controlPoints
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "control points"@en .
+
+brep:weights
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "weights"@en .
+
+brep:nRows
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:integer ;
+    rdfs:label  "number of pole rows"@en .
+
+brep:nCols
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:integer ;
+    rdfs:label  "number of pole columns"@en .
+
+brep:uKnotMultiplicities
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "u-knot multiplicities"@en .
+
+brep:vKnotMultiplicities
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "v-knot multiplicities"@en .
+
+brep:uKnotValues
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "u-knot values"@en .
+
+brep:vKnotValues
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "v-knot values"@en .
+
+brep:isRational
+    a owl:DatatypeProperty ;
+    rdfs:domain [ owl:unionOf (brep:BSplineCurve brep:BSplineSurface) ] ;
+    rdfs:range  xsd:boolean ;
+    rdfs:label  "is rational"@en .
+
+brep:gaussianCurvature
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:double ;
+    rdfs:label  "Gaussian curvature"@en .
+
+brep:meanCurvature
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:BSplineSurface ;
+    rdfs:range  xsd:double ;
+    rdfs:label  "mean curvature"@en .
+
+
+
+# =============================================================================
+# Topological aggregations
+# =============================================================================
+
+brep:TopologicalEntityGroup
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntity ;
+    rdfs:label "Topological entity group"@en ;
+    rdfs:comment "A logical group of one or more topological entities used as a common validation or PMI target."@en .
+
+brep:Feature
+    a owl:Class ;
+    rdfs:subClassOf brep:TopologicalEntityGroup ;
+    rdfs:label "Feature"@en ;
+    rdfs:comment "An engineering feature represented exclusively by one or more topological entities."@en .
+
+brep:hasTopologicalMember
+    a owl:ObjectProperty ;
+    rdfs:domain brep:TopologicalEntityGroup ;
+    rdfs:range brep:TopologicalEntity ;
+    rdfs:label "has topological member"@en .
+
+
+# =============================================================================
+# Provenance / source traceability
+# =============================================================================
+
+brep:sourceId
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "source ID"@en ;
+    rdfs:comment "Original entity identifier in the source file (e.g. STEP #id, IGES DE)."@en .
+
+brep:sourceType
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "source entity type"@en ;
+    rdfs:comment "Entity type string in the source format (e.g. ADVANCED_FACE, CYLINDRICAL_SURFACE)."@en .
+
+brep:sourceFormat
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "source format"@en ;
+    rdfs:comment "Source serialization format, e.g. STEP-AP242, IGES, OCC-BREP."@en .
+
+
+# =============================================================================
+# Assembly / annotation carriers — supporting classes
+# =============================================================================
+
+brep:NextAssemblyUsageOccurrence
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Next Assembly Usage Occurrence"@en ;
+    rdfs:comment "Assembly-structure link recording that a given part occurs inside a parent product at a specific placement."@en ;
+    skos:closeMatch <urn:step:NEXT_ASSEMBLY_USAGE_OCCURRENCE> .
+
+brep:VertexLoop
+    a owl:Class ;
+    rdfs:subClassOf brep:Loop ;
+    rdfs:label "Vertex Loop"@en ;
+    rdfs:comment "A degenerate loop consisting of a single vertex (e.g. the apex of a cone or pole of a sphere)."@en ;
+    skos:closeMatch <urn:step:VERTEX_LOOP> .
+
+brep:Annotation
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Annotation"@en ;
+    rdfs:comment "A drafting annotation occurrence (dimension text, tolerance frame, note) attached to a model."@en ;
+    skos:closeMatch <urn:step:ANNOTATION_OCCURRENCE>, <urn:step:DRAUGHTING_ANNOTATION_OCCURRENCE> .
+
+brep:AnnotationPlane
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Annotation Plane"@en ;
+    rdfs:comment "A 2-D placement plane hosting one or more draughting callouts."@en ;
+    skos:closeMatch <urn:step:ANNOTATION_PLANE> .
+
+brep:DraughtingCallout
+    a owl:Class ;
+    rdfs:subClassOf brep:BRepEntity ;
+    rdfs:label "Draughting Callout"@en ;
+    rdfs:comment "A group of annotations rendered together as a single callout."@en ;
+    skos:closeMatch <urn:step:DRAUGHTING_CALLOUT> .
+
+
+# =============================================================================
+# Identifier / annotation datatype properties
+# =============================================================================
+
+brep:name
+    a owl:DatatypeProperty ;
+    rdfs:domain [ owl:unionOf ( brep:Solid brep:SolidRepresentation brep:SurfaceModel brep:SurfaceRepresentation brep:NextAssemblyUsageOccurrence ) ] ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "name"@en ;
+    rdfs:comment "Human-readable name copied from the STEP entity's 'name' field."@en .
+
+brep:identifier
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "identifier"@en ;
+    rdfs:comment "Identifier string copied from the source entity's name/id field (used on Feature, DatumTarget, DatumReferenceFrame, Dimension, Annotation, AnnotationPlane, DraughtingCallout, GeometricTolerance)."@en .
+
+brep:description
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Feature ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "description"@en ;
+    rdfs:comment "Free-text description carried on a shape aspect / feature."@en .
+
+brep:type
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Solid ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "type"@en ;
+    rdfs:comment "Source-format keyword recorded on the solid (e.g. MANIFOLD_SOLID_BREP)."@en .
+
+brep:stepEntityType
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Feature ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "STEP entity type"@en ;
+    rdfs:comment "Exact STEP entity keyword the Feature was derived from (SHAPE_ASPECT, COMPOSITE_SHAPE_ASPECT, ALL_AROUND_SHAPE_ASPECT, BETWEEN_SHAPE_ASPECT)."@en .
+
+brep:stepApVersion
+    a owl:DatatypeProperty ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "STEP AP version"@en ;
+    rdfs:comment "STEP application-protocol version detected from FILE_SCHEMA (AP203 / AP214 / AP242). Recorded on the named graph node so downstream consumers can branch on schema variant."@en .
+
+
+# =============================================================================
+# Assembly / annotation object properties
+# =============================================================================
+
+brep:hasVertex
+    a owl:ObjectProperty ;
+    rdfs:domain brep:VertexLoop ;
+    rdfs:range  brep:Vertex ;
+    rdfs:label  "has vertex"@en ;
+    rdfs:comment "Links a VertexLoop to its single defining vertex (the degenerate loop's point)."@en .
+
+brep:hasCallout
+    a owl:ObjectProperty ;
+    rdfs:domain brep:AnnotationPlane ;
+    rdfs:range  brep:DraughtingCallout ;
+    rdfs:label  "has callout"@en ;
+    rdfs:comment "Links an AnnotationPlane to a DraughtingCallout it hosts."@en .
+
+brep:hasAnnotation
+    a owl:ObjectProperty ;
+    rdfs:domain brep:DraughtingCallout ;
+    rdfs:range  brep:Annotation ;
+    rdfs:label  "has annotation"@en ;
+    rdfs:comment "Links a DraughtingCallout to an Annotation it groups."@en .
+
+brep:hasRelatedAspect
+    a owl:ObjectProperty ;
+    rdfs:domain brep:Feature ;
+    rdfs:range  brep:Feature ;
+    rdfs:label  "has related aspect"@en ;
+    rdfs:comment "Directed shape-aspect relationship (SHAPE_ASPECT_RELATIONSHIP, DIMENSIONAL_LOCATION_WITH_PATH, APEX): the relating aspect refers to the related aspect."@en .
+
+brep:hasToleranceSubgraphMembers
+    a owl:DatatypeProperty ;
+    rdfs:domain brep:Face ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "has tolerance-subgraph members"@en ;
+    rdfs:comment "Semicolon-separated IRIs of the topology and PMI that ChainClosure collects for a face."@en .
+
+brep:canonicalizationProfile a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Exact structural hierarchy canonicalization applied to this normalized model graph."@en .
+brep:geometryCanonicalization a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "Canonicalization contract named by the versioned geometry literal envelope."@en .
+
+# Common STEP/JT offset support: distances are millimetres and the sign follows
+# the normalized basis partial-derivative cross product, independently of face sense.
+brep:OffsetSurface a owl:Class ; rdfs:subClassOf brep:Surface .
+brep:basisSurface a owl:ObjectProperty ; rdfs:domain brep:OffsetSurface ; rdfs:range brep:Surface .
+brep:offsetDistance a owl:DatatypeProperty ; rdfs:domain brep:OffsetSurface ; rdfs:range xsd:double .
+# Source LOGICAL annotation: "true", "false", or "unknown"; no validity certificate.
+brep:selfIntersect a owl:DatatypeProperty ; rdfs:domain brep:OffsetSurface ; rdfs:range xsd:string .

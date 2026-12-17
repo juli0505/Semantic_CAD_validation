@@ -1,0 +1,7 @@
+<RCC><qresource prefix="/tube-queries">
+ <file>catalog.json</file>
+ <file>tubes.rq</file>
+ <file>holes.rq</file>
+ <file>violations.rq</file>
+ <file>parallel.rq</file>
+</qresource></RCC>

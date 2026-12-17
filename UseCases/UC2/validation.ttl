@@ -1,0 +1,39 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix uc2: <http://www.example.org/BrepPMIOnt/uc2#> .
+
+uc2:TransitionShape a sh:NodeShape ;
+    sh:targetClass uc2:Zone, uc2:ThicknessTransition ;
+    sh:sparql uc2:InvalidTransition .
+
+uc2:InvalidTransition a sh:SPARQLConstraint ;
+    sh:message "The wall or transition violates {?constraint} at {?value} mm." ;
+    sh:select """
+PREFIX uc: <http://www.example.org/BrepPMIOnt/uc3#>
+PREFIX uc2: <http://www.example.org/BrepPMIOnt/uc2#>
+PREFIX brepf: <http://www.example.org/brepf#>
+PREFIX pmif: <http://www.example.org/pmif#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT DISTINCT $this ?constraint ?zone ?z1 ?z2 ?value WHERE {
+  {
+    $this a uc2:Zone ; uc:inGraph [] .
+    FILTER EXISTS { ?transition a uc2:ThicknessTransition ; uc2:hasZone $this }
+    BIND($this AS ?zone)
+    ?zone uc2:zoneFace ?p, ?q . FILTER(STR(?p) < STR(?q))
+    BIND(xsd:decimal(pmif:lower(brepf:ta-minDistance(?p, ?q))) AS ?value)
+    FILTER(?value < 0.7)
+    BIND(uc2:MinimumThickness AS ?constraint)
+  } UNION
+  {
+    $this a uc2:ThicknessTransition ; uc2:hasZone ?z1, ?z2 ; uc:inGraph [] . FILTER(STR(?z1) < STR(?z2))
+    ?z1 uc2:zoneFace ?p1, ?q1 . FILTER(STR(?p1) < STR(?q1))
+    ?z2 uc2:zoneFace ?p2, ?q2 . FILTER(STR(?p2) < STR(?q2))
+    BIND(brepf:ta-minDistance(?p1, ?q1) AS ?t1)
+    BIND(brepf:ta-minDistance(?p2, ?q2) AS ?t2)
+    BIND(xsd:decimal(pmif:lower(?t1)) - xsd:decimal(pmif:upper(?t2)) AS ?gap1)
+    BIND(xsd:decimal(pmif:lower(?t2)) - xsd:decimal(pmif:upper(?t1)) AS ?gap2)
+    BIND(IF(?gap1 > 0, ?gap1, IF(?gap2 > 0, ?gap2, 0)) AS ?value)
+    FILTER(?value < 0.2)
+    BIND(uc2:MinimumChange AS ?constraint)
+  }
+}
+""" .

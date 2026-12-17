@@ -1,0 +1,13 @@
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX uc: <http://www.example.org/BrepPMIOnt/uc3#>
+SELECT DISTINCT ?margin ?diameter ?outer ?inner ?top ?tube WHERE {
+  ?tube a uc:Tube ; uc:inGraph <{{GRAPH}}> ;
+        uc:outerDiameterMm ?diameter ; uc:outerFace ?outer ;
+        uc:innerFace ?inner ; uc:topFace ?top .
+  GRAPH <urn:brepsparql:validation> {
+    ?result sh:focusNode ?tube ; sh:resultSeverity sh:Violation ;
+            sh:sourceShape uc:TubeStabilityShape .
+    OPTIONAL { ?result sh:value ?margin }
+  }
+}
+ORDER BY ?margin ?tube

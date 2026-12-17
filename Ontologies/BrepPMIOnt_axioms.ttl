@@ -1,0 +1,417 @@
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix brep:  <http://www.example.org/BrepPMIOnt/brep#> .
+@prefix pmi:   <http://www.example.org/BrepPMIOnt/pmi#> .
+
+# BrepPMIOnt — Topology–Geometry Classification Axioms
+# Phase 1: Face/Edge classification (equivalentClass: XFace ≡ Face ⊓ ∃hasSurface.X)
+# Phase 2: Geometry parameter chains (hasRadius, hasSurfacePlacement, …)
+# Phase 3: PMI linkage chains (hasTopologicalTarget, hasTargetSurface)
+
+<http://www.example.org/BrepPMIOnt/axioms>
+    a owl:Ontology ;
+    owl:imports <http://www.example.org/BrepPMIOnt/brep> ;
+    rdfs:label "BrepPMIOnt — Topology–Geometry Classification Axioms"@en ;
+    rdfs:comment "OWL EL axioms in three phases: (1) infer XFace/XEdge types from hasSurface/hasEdgeCurve; (2) one-hop geometry parameter chains for SHACL; (3) PMI–face–surface linkage chains."@en ;
+    rdfs:comment "Example: a brep:Face with brep:hasSurface pointing to a brep:CylindricalSurface is classified as brep:CylindricalFace and can expose its radius through the declared property chain."@en ;
+    owl:versionInfo "1.0" .
+
+
+# =============================================================================
+# Phase 1a — Face subclasses  (Face ⊓ ∃hasSurface.X ≡ XFace)
+# =============================================================================
+
+brep:PlanarFace
+    a owl:Class ;
+    rdfs:subClassOf brep:Face ;
+    rdfs:label "Planar Face"@en ;
+    rdfs:comment "A face whose underlying surface is a Plane."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Face
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasSurface ;
+              owl:someValuesFrom brep:Plane ]
+        )
+    ] .
+
+brep:CylindricalFace
+    a owl:Class ;
+    rdfs:subClassOf brep:Face ;
+    rdfs:label "Cylindrical Face"@en ;
+    rdfs:comment "A face whose underlying surface is a CylindricalSurface."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Face
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasSurface ;
+              owl:someValuesFrom brep:CylindricalSurface ]
+        )
+    ] .
+
+brep:ClosedCylindricalFace
+    a owl:Class ;
+    rdfs:subClassOf brep:CylindricalFace ;
+    rdfs:label "Closed Cylindrical Face"@en ;
+    rdfs:comment "A CylindricalFace whose outer loop contains a ClosedCircleEdge, forming a complete 360° cylinder wall (NX-style hole). Inferred by ELK via outerBoundEdge. CATIA-style two-face holes are detected by the converter and typed directly; their synthetic hole entity also carries cylindricalPart1/2 links used by UC4."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:CylindricalFace
+            [ a owl:Restriction ;
+              owl:onProperty brep:outerBoundEdge ;
+              owl:someValuesFrom brep:ClosedCircleEdge ]
+        )
+    ] .
+
+brep:ConicalFace
+    a owl:Class ;
+    rdfs:subClassOf brep:Face ;
+    rdfs:label "Conical Face"@en ;
+    rdfs:comment "A face whose underlying surface is a ConicalSurface."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Face
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasSurface ;
+              owl:someValuesFrom brep:ConicalSurface ]
+        )
+    ] .
+
+brep:SphericalFace
+    a owl:Class ;
+    rdfs:subClassOf brep:Face ;
+    rdfs:label "Spherical Face"@en ;
+    rdfs:comment "A face whose underlying surface is a SphericalSurface."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Face
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasSurface ;
+              owl:someValuesFrom brep:SphericalSurface ]
+        )
+    ] .
+
+brep:ToroidalFace
+    a owl:Class ;
+    rdfs:subClassOf brep:Face ;
+    rdfs:label "Toroidal Face"@en ;
+    rdfs:comment "A face whose underlying surface is a ToroidalSurface."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Face
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasSurface ;
+              owl:someValuesFrom brep:ToroidalSurface ]
+        )
+    ] .
+
+brep:BSplineFace
+    a owl:Class ;
+    rdfs:subClassOf brep:Face ;
+    rdfs:label "B-Spline Face"@en ;
+    rdfs:comment "A face whose underlying surface is a BSplineSurface (free-form / NURBS)."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Face
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasSurface ;
+              owl:someValuesFrom brep:BSplineSurface ]
+        )
+    ] .
+
+
+# =============================================================================
+# Phase 1b — Edge subclasses  (Edge ⊓ ∃hasEdgeCurve.X ≡ XEdge)
+# =============================================================================
+
+brep:LinearEdge
+    a owl:Class ;
+    rdfs:subClassOf brep:Edge ;
+    rdfs:label "Linear Edge"@en ;
+    rdfs:comment "An edge whose underlying curve is a Line."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Edge
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasEdgeCurve ;
+              owl:someValuesFrom brep:Line ]
+        )
+    ] .
+
+brep:CircularEdge
+    a owl:Class ;
+    rdfs:subClassOf brep:Edge ;
+    rdfs:label "Circular Edge"@en ;
+    rdfs:comment "An edge whose underlying curve is a Circle. Carries the circle's radius via brep:hasRadius."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Edge
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasEdgeCurve ;
+              owl:someValuesFrom brep:Circle ]
+        )
+    ] .
+
+brep:ClosedCircleEdge
+    a owl:Class ;
+    rdfs:subClassOf brep:CircularEdge ;
+    rdfs:label "Closed Circle Edge"@en ;
+    rdfs:comment "A CircularEdge that completes a full circle: its geometry is a Circle and its start vertex equals its end vertex (brep:vertexClosure brep:ClosedVertex)."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:CircularEdge
+            [ a owl:Restriction ;
+              owl:onProperty brep:vertexClosure ;
+              owl:hasValue brep:ClosedVertex ]
+        )
+    ] .
+
+brep:EllipticEdge
+    a owl:Class ;
+    rdfs:subClassOf brep:Edge ;
+    rdfs:label "Elliptic Edge"@en ;
+    rdfs:comment "An edge whose underlying curve is an Ellipse."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Edge
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasEdgeCurve ;
+              owl:someValuesFrom brep:Ellipse ]
+        )
+    ] .
+
+brep:TrimmedCurveEdge
+    a owl:Class ;
+    rdfs:subClassOf brep:Edge ;
+    rdfs:label "Trimmed Curve Edge"@en ;
+    rdfs:comment "An edge whose underlying curve is a TrimmedCurve (bounded arc)."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Edge
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasEdgeCurve ;
+              owl:someValuesFrom brep:TrimmedCurve ]
+        )
+    ] .
+
+brep:BSplineEdge
+    a owl:Class ;
+    rdfs:subClassOf brep:Edge ;
+    rdfs:label "B-Spline Edge"@en ;
+    rdfs:comment "An edge whose underlying curve is a BSplineCurve (free-form / NURBS)."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            brep:Edge
+            [ a owl:Restriction ;
+              owl:onProperty brep:hasEdgeCurve ;
+              owl:someValuesFrom brep:BSplineCurve ]
+        )
+    ] .
+
+
+# =============================================================================
+# Phase 2 — Geometry parameter chains
+# =============================================================================
+
+brep:outerBoundEdge
+    a owl:ObjectProperty ;
+    rdfs:label "outer bound edge"@en ;
+    rdfs:comment "Shortcut from a Face to the Edge entities in its outer loop: hasOuterBound ∘ hasLoop ∘ hasOrientedEdge ∘ refersToEdge. Used in the ClosedCylindricalFace equivalentClass axiom."@en ;
+    owl:propertyChainAxiom (
+        brep:hasOuterBound
+        brep:hasLoop
+        brep:hasOrientedEdge
+        brep:refersToEdge
+    ) .
+
+# hasRadius fires for cylindrical, spherical, conical faces and circular edges.
+# Multiple independent chains; ELK fires all matching ones.
+brep:hasRadius
+    a owl:ObjectProperty ;
+    rdfs:range  brep:RadiusValue ;
+    rdfs:label  "has radius"@en ;
+    rdfs:comment "One-hop radius access for cylindrical, spherical, and conical faces and circular edges."@en ;
+    owl:propertyChainAxiom ( brep:hasSurface        brep:hasRadius ) ;
+    owl:propertyChainAxiom ( brep:hasEdgeCurve      brep:hasRadius ) ;
+    owl:propertyChainAxiom ( brep:cylindricalPart1  brep:hasRadius ) .
+
+brep:hasConicalSurfaceSemiAngle
+    a owl:ObjectProperty ;
+    rdfs:domain brep:ConicalFace ;
+    rdfs:range  brep:AngleValue ;
+    rdfs:label  "has conical surface semi-angle"@en ;
+    rdfs:comment "The half-opening angle (radians) of the ConicalSurface underlying this face."@en ;
+    owl:propertyChainAxiom ( brep:hasSurface brep:hasSemiAngle ) .
+
+brep:hasMajorRadius
+    a owl:ObjectProperty ;
+    rdfs:range  brep:RadiusValue ;
+    rdfs:label  "has major radius"@en ;
+    rdfs:comment "The major (ring-centre) radius of the ToroidalSurface underlying this face."@en ;
+    owl:propertyChainAxiom ( brep:hasSurface brep:hasMajorRadius ) .
+
+brep:hasMinorRadius
+    a owl:ObjectProperty ;
+    rdfs:range  brep:RadiusValue ;
+    rdfs:label  "has minor radius"@en ;
+    rdfs:comment "The minor (tube) radius of the ToroidalSurface underlying this face."@en ;
+    owl:propertyChainAxiom ( brep:hasSurface brep:hasMinorRadius ) .
+
+brep:hasEllipseSemiAxis1
+    a owl:ObjectProperty ;
+    rdfs:range  brep:SemiAxisValue ;
+    rdfs:label  "has ellipse semi-axis 1 (major)"@en ;
+    rdfs:comment "The major semi-axis of the Ellipse underlying this edge."@en ;
+    owl:propertyChainAxiom ( brep:hasEdgeCurve brep:hasSemiAxis1 ) .
+
+brep:hasEllipseSemiAxis2
+    a owl:ObjectProperty ;
+    rdfs:range  brep:SemiAxisValue ;
+    rdfs:label  "has ellipse semi-axis 2 (minor)"@en ;
+    rdfs:comment "The minor semi-axis of the Ellipse underlying this edge."@en ;
+    owl:propertyChainAxiom ( brep:hasEdgeCurve brep:hasSemiAxis2 ) .
+
+brep:hasTrimParam1
+    a owl:ObjectProperty ;
+    rdfs:range  brep:TrimParamValue ;
+    rdfs:label  "has trim parameter 1"@en ;
+    rdfs:comment "First parametric trim point of the TrimmedCurve underlying this edge."@en ;
+    owl:propertyChainAxiom ( brep:hasEdgeCurve brep:hasTrimParam1 ) .
+
+brep:hasTrimParam2
+    a owl:ObjectProperty ;
+    rdfs:range  brep:TrimParamValue ;
+    rdfs:label  "has trim parameter 2"@en ;
+    rdfs:comment "Second parametric trim point of the TrimmedCurve underlying this edge."@en ;
+    owl:propertyChainAxiom ( brep:hasEdgeCurve brep:hasTrimParam2 ) .
+
+brep:hasSurfacePlacement
+    a owl:ObjectProperty ;
+    rdfs:range  brep:Placement ;
+    rdfs:label  "has surface placement"@en ;
+    rdfs:comment "One-hop access to the Placement of the underlying surface."@en ;
+    owl:propertyChainAxiom ( brep:hasSurface brep:hasPlacement ) .
+
+brep:hasEdgeCurvePlacement
+    a owl:ObjectProperty ;
+    rdfs:range  brep:Placement ;
+    rdfs:label  "has edge curve placement"@en ;
+    rdfs:comment "One-hop access to the Placement (centre + normal) of the underlying edge curve."@en ;
+    owl:propertyChainAxiom ( brep:hasEdgeCurve brep:hasPlacement ) .
+
+brep:startVertexPoint
+    a owl:ObjectProperty ;
+    rdfs:range  brep:Point ;
+    rdfs:label  "start vertex point"@en ;
+    rdfs:comment "Geometry Point of the start vertex of this edge."@en ;
+    owl:propertyChainAxiom ( brep:startVertex brep:hasVertexPoint ) .
+
+brep:endVertexPoint
+    a owl:ObjectProperty ;
+    rdfs:range  brep:Point ;
+    rdfs:label  "end vertex point"@en ;
+    rdfs:comment "Geometry Point of the end vertex of this edge."@en ;
+    owl:propertyChainAxiom ( brep:endVertex brep:hasVertexPoint ) .
+
+brep:startVertexX
+    a owl:ObjectProperty ;
+    rdfs:range  brep:XCoordinateValue ;
+    rdfs:label  "start vertex x"@en ;
+    rdfs:comment "x-coordinate of the start vertex."@en ;
+    owl:propertyChainAxiom ( brep:startVertex brep:hasVertexPoint brep:hasX ) .
+
+brep:startVertexY
+    a owl:ObjectProperty ;
+    rdfs:range  brep:YCoordinateValue ;
+    rdfs:label  "start vertex y"@en ;
+    rdfs:comment "y-coordinate of the start vertex."@en ;
+    owl:propertyChainAxiom ( brep:startVertex brep:hasVertexPoint brep:hasY ) .
+
+brep:startVertexZ
+    a owl:ObjectProperty ;
+    rdfs:range  brep:ZCoordinateValue ;
+    rdfs:label  "start vertex z"@en ;
+    rdfs:comment "z-coordinate of the start vertex."@en ;
+    owl:propertyChainAxiom ( brep:startVertex brep:hasVertexPoint brep:hasZ ) .
+
+brep:endVertexX
+    a owl:ObjectProperty ;
+    rdfs:range  brep:XCoordinateValue ;
+    rdfs:label  "end vertex x"@en ;
+    rdfs:comment "x-coordinate of the end vertex."@en ;
+    owl:propertyChainAxiom ( brep:endVertex brep:hasVertexPoint brep:hasX ) .
+
+brep:endVertexY
+    a owl:ObjectProperty ;
+    rdfs:range  brep:YCoordinateValue ;
+    rdfs:label  "end vertex y"@en ;
+    rdfs:comment "y-coordinate of the end vertex."@en ;
+    owl:propertyChainAxiom ( brep:endVertex brep:hasVertexPoint brep:hasY ) .
+
+brep:endVertexZ
+    a owl:ObjectProperty ;
+    rdfs:range  brep:ZCoordinateValue ;
+    rdfs:label  "end vertex z"@en ;
+    rdfs:comment "z-coordinate of the end vertex."@en ;
+    owl:propertyChainAxiom ( brep:endVertex brep:hasVertexPoint brep:hasZ ) .
+
+
+# =============================================================================
+# Phase 2b — Upward topology navigation chains
+# =============================================================================
+
+# Shell → Serialization is asserted directly via hasSerialization (subProperty of inSerialization).
+# Every deeper element reaches Serialization via right-linear chains on inSerialization.
+brep:hasSerialization rdfs:subPropertyOf brep:inSerialization .
+
+brep:inSerialization
+    owl:propertyChainAxiom ( brep:inShell         brep:inSerialization ) ;
+    owl:propertyChainAxiom ( brep:inFace          brep:inSerialization ) ;
+    owl:propertyChainAxiom ( brep:inBound         brep:inSerialization ) ;
+    owl:propertyChainAxiom ( brep:inLoop          brep:inSerialization ) ;
+    owl:propertyChainAxiom ( brep:inOrientedEdge  brep:inSerialization ) ;
+    owl:propertyChainAxiom ( brep:inEdge          brep:inSerialization ) .
+
+
+# =============================================================================
+# Phase 3a — PMI → Face  (hasTarget ∘ refersTo ⊑ hasTopologicalTarget)
+# hasTarget domain: PMISpecification (⊆ PMIElement); range: PMITarget (ShapeAspect)
+# refersTo domain: ShapeAspect; range: BRepEntity (Face)
+# =============================================================================
+
+brep:hasTopologicalTarget
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:PMIElement ;
+    rdfs:range  brep:Face ;
+    rdfs:label  "has topological target"@en ;
+    rdfs:comment "Direct link from a PMI specification to the B-Rep face(s) it applies to. Materialized by ELK from hasTarget∘refersTo."@en ;
+    owl:propertyChainAxiom ( pmi:hasTarget pmi:refersTo ) .
+
+
+# =============================================================================
+# Phase 3b — PMI → Surface  (hasTopologicalTarget ∘ hasSurface ⊑ hasTargetSurface)
+# =============================================================================
+
+brep:hasTargetSurface
+    a owl:ObjectProperty ;
+    rdfs:domain pmi:PMIElement ;
+    rdfs:range  brep:GeometricEntity ;
+    rdfs:label  "has target surface"@en ;
+    rdfs:comment "Direct link from a PMI element to the geometric surface of its target face. Materialized by ELK from hasTopologicalTarget∘hasSurface."@en ;
+    owl:propertyChainAxiom ( brep:hasTopologicalTarget brep:hasSurface ) .

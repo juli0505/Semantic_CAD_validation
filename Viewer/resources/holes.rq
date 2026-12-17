@@ -1,0 +1,19 @@
+PREFIX brep: <http://www.example.org/BrepPMIOnt/brep#>
+PREFIX brepf: <http://www.example.org/brepf#>
+SELECT DISTINCT ?bore WHERE {
+  GRAPH <{{GRAPH}}> {
+    VALUES ?type { brep:CylindricalFace brep:ConicalFace }
+    ?bore a ?type ; brep:orientation ?sense .
+    FILTER(LCASE(STR(?sense)) IN ("false", "0"))
+    ?bore (brep:hasOuterBound|brep:hasBound)/brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?rim .
+    ?rim brep:startVertex ?v ; brep:endVertex ?v ;
+         brep:hasEdgeCurve/brep:hasBasisCurve* ?circle .
+    ?circle a brep:Circle .
+    ?opening a brep:PlanarFace ; brep:hasBound ?bound .
+    FILTER NOT EXISTS { ?opening brep:hasOuterBound ?bound }
+    ?bound brep:hasLoop/brep:hasOrientedEdge/brep:refersToEdge ?rim .
+    ?shell brep:hasFace ?opening, ?bore .
+  }
+  FILTER(brepf:concentric(?bore, ?rim))
+}
+ORDER BY ?bore

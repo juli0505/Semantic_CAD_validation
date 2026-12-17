@@ -1,0 +1,9 @@
+PREFIX uc: <http://www.example.org/BrepPMIOnt/uc3#>
+PREFIX brep: <http://www.example.org/BrepPMIOnt/brep#>
+SELECT DISTINCT ?diameter ?outer ?inner ?top ?tube WHERE {
+  ?tube a uc:Tube ; uc:inGraph <{{GRAPH}}> ;
+        uc:outerDiameterMm ?diameter ; uc:outerFace ?outer ;
+        uc:innerFace ?inner ; uc:topFace ?top .
+  GRAPH <{{GRAPH}}> { ?outer a brep:Face }
+}
+ORDER BY ?tube

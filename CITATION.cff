@@ -1,0 +1,62 @@
+cff-version: 1.2.0
+message: Please cite this software and acknowledge the components described in THIRD_PARTY.md.
+title: Semantic CAD validation with BrepSPARQL
+authors:
+- family-names: Gebhard
+  given-names: Julian Vincent Paul
+- family-names: Thapa
+  given-names: Ratan Bahadur
+- family-names: Wu
+  given-names: Jingcheng
+- family-names: Elshani
+  given-names: Diellza
+- family-names: Wang
+  given-names: Yübo
+- family-names: Staab
+  given-names: Steffen
+type: software
+license: MIT
+repository-code: https://github.com/juli0505/Semantic_CAD_validation
+references:
+- type: software
+  title: Eclipse RDF4J
+  authors:
+  - name: Eclipse Foundation
+  version: 5.3.2
+  url: https://rdf4j.org/
+- type: software
+  title: ELK
+  authors:
+  - name: ELK contributors
+  version: 0.6.0
+  url: https://github.com/liveontologies/elk-reasoner
+- type: software
+  title: OWL API
+  authors:
+  - name: OWL API contributors
+  version: 5.1.20
+  url: https://github.com/owlcs/owlapi
+- type: software
+  title: Open CASCADE Technology
+  authors:
+  - name: Open Cascade
+  version: 7.9.3
+  url: https://github.com/Open-Cascade-SAS/OCCT
+- type: software
+  title: Qt
+  authors:
+  - name: The Qt Company
+  version: 5.15.15
+  url: https://www.qt.io/
+- type: software
+  title: OCP
+  authors:
+  - name: CadQuery contributors
+  version: 7.9.3.1
+  url: https://github.com/CadQuery/OCP
+- type: software
+  title: NumPy
+  authors:
+  - name: NumPy developers
+  version: 2.4.6
+  url: https://numpy.org/
